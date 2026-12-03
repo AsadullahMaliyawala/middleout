@@ -1,0 +1,55 @@
+{
+  "name": "middleout",
+  "version": "0.1.0",
+  "description": "Know what your AI agent read before you ship what it wrote.",
+  "license": "Apache-2.0",
+  "author": "Asadullah Maliyawala",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AsadullahMaliyawala/middleout.git"
+  },
+  "homepage": "https://github.com/AsadullahMaliyawala/middleout#readme",
+  "bugs": {
+    "url": "https://github.com/AsadullahMaliyawala/middleout/issues"
+  },
+  "type": "module",
+  "bin": {
+    "middleout": "dist/cli.js",
+    "mo": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "check": "tsc --noEmit && biome check src test",
+    "prepublishOnly": "npm run check && npm test && npm run build"
+  },
+  "keywords": [
+    "agents",
+    "ai",
+    "claude-code",
+    "cli",
+    "codex",
+    "copilot",
+    "cursor",
+    "gemini-cli",
+    "git",
+    "opencode",
+    "prompt-injection",
+    "security",
+    "supply-chain",
+    "windsurf"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

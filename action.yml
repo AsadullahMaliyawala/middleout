@@ -1,0 +1,27 @@
+name: Middleout
+description: Flag code written by AI agents in sessions that read hidden or injected instructions, and hidden text in the repo.
+branding:
+  icon: shield
+  color: blue
+inputs:
+  version:
+    description: Middleout version from npm
+    default: latest
+  scan:
+    description: Also scan the whole repo for hidden text and injected instructions
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Scan repo
+      if: inputs.scan == 'true'
+      shell: bash
+      run: npx --yes "middleout@${{ inputs.version }}" scan .
+    - name: Check commits
+      shell: bash
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then RANGE="$HEAD"; else RANGE="$BASE..$HEAD"; fi
+        npx --yes "middleout@${{ inputs.version }}" check "$RANGE" --html middleout-report.html
