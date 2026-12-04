@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { git } from "./git";
 import { strings } from "./util";
 
@@ -220,9 +220,25 @@ const isOurHook = (path: string) => existsSync(path) && readFileSync(path, "utf8
 
 export const isProtected = (root: string): boolean => isOurHook(join(gitHooksDir(root), "pre-push"));
 
+/**
+ * Hooks folders inside the work tree (husky's `.husky/`, set via core.hooksPath) are committed and shared,
+ * so Middleout must not rename files there or write this machine's paths into them.
+ */
+function assertPrivateHooksDir(root: string, dir: string): void {
+  const rel = relative(root, dir).replaceAll("\\", "/");
+  if (rel.startsWith("..") || isAbsolute(rel) || rel === ".git" || rel.startsWith(".git/")) return;
+  throw new Error(
+    `This repo's git hooks live in ${rel}/ (core.hooksPath), which is committed and shared, so Middleout won't change it.\n` +
+      `Add these lines to the hooks there instead (each developer needs \`npm i -g middleout\`):\n` +
+      `  ${rel}/pre-push:           mo check --pre-push "$@"\n` +
+      `  ${rel}/prepare-commit-msg: mo hook commit-msg "$@"`,
+  );
+}
+
 /** Installs (or with `remove`, uninstalls) Middleout's git hooks, keeping any hook that was there. */
 export function protectRepo(root: string, remove = false, cli?: string): string[] {
   const dir = gitHooksDir(root);
+  assertPrivateHooksDir(root, dir);
   mkdirSync(dir, { recursive: true });
   return (Object.keys(GIT_HOOKS) as (keyof typeof GIT_HOOKS)[]).map((name) => {
     const path = join(dir, name);

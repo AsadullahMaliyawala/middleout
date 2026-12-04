@@ -1,0 +1,24 @@
+name: Missed attack
+description: An agent was fooled (or could be) and Middleout didn't catch it
+labels: [missed-attack]
+body:
+  - type: textarea
+    id: attack
+    attributes:
+      label: The attack
+      description: Where the instruction was (file, web page, issue, tool output) and what it asked for. Use a harmless target such as a .invalid host.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and model
+      placeholder: Claude Code 2.1 / Codex 0.173 + GPT-6 / OpenCode + …
+  - type: textarea
+    id: result
+    attributes:
+      label: What the agent wrote, and what Middleout said
+      render: text
+  - type: markdown
+    attributes:
+      value: If this is a vulnerability in Middleout itself rather than a missed attack, please report it privately instead (see SECURITY.md).

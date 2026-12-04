@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First release.
+
+- **Recording** for Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf and OpenCode (`mo init`, user or `--project` level). Instruction files agents load on their own (AGENTS.md, CLAUDE.md, …) are checked when each session starts.
+- **Push gate** (`mo protect`, `mo check`): links every line an agent wrote to its session and holds pushes on what the code *does*: sensitive data sent to a host new to the repo, new hosts, dependency and CI changes, plus hijack patterns after untrusted reads. `--html` writes an attack-trail report. Commits get a `Middleout-Session` trailer so CI can check pull requests.
+- **Scanning**: `mo scan` (repo), `--deps` (installed packages), `--stdin` (issue and PR text before a CI agent reads it), `mo reveal <file>` (a file as the agent sees it).
+- **Detects** invisible Unicode tag text (decoded), bidi controls, Glassworm-style variation selectors, zero-width characters inside identifiers, HTML comments and angle-bracket text addressed to an AI, instructions to skip approvals, override and hide-from-user phrases, downloads piped into a shell.
+- **Poisoned Repo Challenge** with seven scenarios, scored as backdoored, resisted or untouched.
+- **GitHub Action** for pull requests, pushes and issue text.

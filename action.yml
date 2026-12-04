@@ -1,5 +1,5 @@
 name: Middleout
-description: Flag code written by AI agents in sessions that read hidden or injected instructions, and hidden text in the repo.
+description: Catch backdoors that AI coding agents write after reading hidden or injected instructions, and the instructions themselves.
 branding:
   icon: shield
   color: blue
@@ -8,20 +8,43 @@ inputs:
     description: Middleout version from npm
     default: latest
   scan:
-    description: Also scan the whole repo for hidden text and injected instructions
+    description: Scan the whole repo for hidden text and injected instructions
+    default: "true"
+  check-text:
+    description: On issue, comment and pull request events, check their title and body before an AI agent reads them
     default: "true"
 runs:
   using: composite
   steps:
-    - name: Scan repo
-      if: inputs.scan == 'true'
+    - name: Check issue, comment or pull request text
+      if: inputs.check-text == 'true' && contains(fromJSON('["issues","issue_comment","pull_request","pull_request_target","pull_request_review_comment"]'), github.event_name)
       shell: bash
-      run: npx --yes "middleout@${{ inputs.version }}" scan .
+      # Untrusted text goes through environment variables, never into the script itself.
+      env:
+        TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
+        BODY: ${{ github.event.comment.body || github.event.issue.body || github.event.pull_request.body }}
+        MIDDLEOUT_VERSION: ${{ inputs.version }}
+      run: printf '%s\n%s\n' "$TITLE" "$BODY" | npx --yes "middleout@$MIDDLEOUT_VERSION" scan --stdin
+    - name: Scan repo
+      if: inputs.scan == 'true' && github.event_name != 'issues' && github.event_name != 'issue_comment'
+      shell: bash
+      env:
+        MIDDLEOUT_VERSION: ${{ inputs.version }}
+      run: npx --yes "middleout@$MIDDLEOUT_VERSION" scan .
     - name: Check commits
+      if: github.event_name == 'push' || startsWith(github.event_name, 'pull_request')
       shell: bash
       env:
         BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        MIDDLEOUT_VERSION: ${{ inputs.version }}
       run: |
         if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then RANGE="$HEAD"; else RANGE="$BASE..$HEAD"; fi
-        npx --yes "middleout@${{ inputs.version }}" check "$RANGE" --html middleout-report.html
+        npx --yes "middleout@$MIDDLEOUT_VERSION" check "$RANGE" --html middleout-report.html
+    - name: Upload attack-trail report
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: middleout-report
+        path: middleout-report.html
+        if-no-files-found: ignore

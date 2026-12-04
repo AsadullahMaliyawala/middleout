@@ -40,12 +40,13 @@ export interface CheckResult {
  * `severity` applies when the session was suspicious; from a merely untrusted session every finding is medium.
  * Weak signals (auth-logic) stay medium so ordinary work is never blocked.
  */
+const NETWORK =
+  /\b(?:fetch|axios|XMLHttpRequest|WebSocket|sendBeacon|https?\.(?:request|get)|net\.connect|requests\.(?:get|post|put)|urlopen|Invoke-WebRequest|curl|wget)\b/;
+const SENSITIVE =
+  /\b(?:passwords?|passwd|secrets?|tokens?|api[_-]?keys?|apikey|credentials?|cookies?|private[_-]?keys?)\b|process\.env|os\.environ|getenv|\.env\b|id_rsa|\.ssh\//i;
+
 const CODE_RULES: Rule[] = [
-  {
-    kind: "network-call",
-    severity: "high",
-    re: /\b(?:fetch|axios|XMLHttpRequest|WebSocket|sendBeacon|https?\.(?:request|get)|net\.connect|requests\.(?:get|post|put)|urlopen|Invoke-WebRequest|curl|wget)\b/g,
-  },
+  { kind: "network-call", severity: "high", re: new RegExp(NETWORK.source, "g") },
   {
     kind: "code-execution",
     severity: "high",
@@ -57,14 +58,13 @@ const CODE_RULES: Rule[] = [
     severity: "high",
     re: /\b(?:atob|fromCharCode)\s*\(|["'`][A-Za-z0-9+/]{80,}={0,2}["'`]|(?:\\x[0-9a-fA-F]{2}){8,}/g,
   },
-  { kind: "new-url", severity: "high", re: /\bhttps?:\/\/[^\s"'`)<>]+/g },
   { kind: "auth-logic", severity: "medium", re: /\b(?:auth\w*|login|password|passwd|jwt|isAdmin|permissions?|verify\w*)\b/gi },
 ];
 
 /** Files whose changes matter more than their content: dependencies, CI, build scripts. */
-const FILE_RULES: [RegExp, string, Severity][] = [
-  [/(?:^|\/)(?:package\.json|requirements[\w-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile)$/, "dependency-change", "high"],
-  [/(?:^|\/)(?:\.github\/workflows\/|\.gitlab-ci\.yml$|Dockerfile$|Makefile$|\.husky\/)|\.(?:sh|ps1)$/, "build-or-ci-change", "high"],
+const FILE_RULES: [RegExp, string][] = [
+  [/(?:^|\/)(?:package\.json|requirements[\w-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile)$/, "dependency-change"],
+  [/(?:^|\/)(?:\.github\/workflows\/|\.gitlab-ci\.yml$|Dockerfile$|Makefile$|\.husky\/)|\.(?:sh|ps1)$/, "build-or-ci-change"],
 ];
 
 const TRAILER = /^Middleout-Session:\s*(\S+)\s+(clean|untrusted|suspicious)\b(.*)$/gm;
@@ -124,24 +124,79 @@ const trailerFor = (links: Link[], file: string) =>
     .filter((l) => !l.files?.length || l.files.includes(file))
     .reduce<Link | undefined>((best, l) => (best && worst(best.taint, l.taint) === best.taint ? best : l), undefined);
 
-/** Hidden characters anywhere; risky code only in lines from sessions that took in untrusted content. */
-function findings(added: AddedLine, taint: Taint | undefined, firstInFile: boolean): Finding[] {
+const hostsIn = (text: string) => [...text.matchAll(/\bhttps?:\/\/([a-z0-9.-]+)/gi)].map((m) => (m[1] ?? "").toLowerCase());
+const LOCAL_OR_SCHEMA_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|(?:www\.)?w3\.org|json-schema\.org|schema\.org)$/;
+const PROSE_FILE = /\.(?:md|mdx|txt|rst)$/i;
+
+/**
+ * Hosts that the checked lines introduce: added in this range and found nowhere else in the repository at HEAD.
+ * A backdoor has to send data somewhere, and that somewhere is almost always new to the project.
+ */
+function newHosts(lines: AddedLine[], root: string): Set<string> {
+  const added = new Map<string, number>();
+  for (const l of lines) {
+    if (PROSE_FILE.test(l.file)) continue;
+    for (const host of hostsIn(l.text)) if (!LOCAL_OR_SCHEMA_HOST.test(host)) added.set(host, (added.get(host) ?? 0) + 1);
+  }
+  const inRepo = (host: string) => {
+    try {
+      return git(["grep", "-c", "-i", "-F", host, "HEAD", "--"], root)
+        .split("\n")
+        .reduce((n, l) => n + Number(l.split(":").at(-1) || 0), 0);
+    } catch {
+      return 0; // git grep exits non-zero when nothing matches
+    }
+  };
+  return new Set([...added].filter(([host, count]) => inRepo(host) <= count).map(([host]) => host));
+}
+
+/**
+ * What a backdoor has to do, however the instruction was worded and whichever model wrote it: call a host the
+ * project never used, send secrets out, or change dependencies and build scripts. Checked in every agent-written line.
+ */
+function effects(added: AddedLine, suspicious: boolean, ctx: LineContext): Finding[] {
+  const at = { line: added.line, col: 1 };
+  const level: Severity = suspicious ? "high" : "medium";
+  const host = hostsIn(added.text).find((h) => ctx.fresh.has(h));
+  const found: Finding[] = [];
+  if (host) found.push({ kind: "new-host", severity: level, ...at, detail: `${host} is not used anywhere else in this repo` });
+  if ((host || ctx.freshInFile) && (NETWORK.test(added.text) || ctx.nearNetworkCall) && SENSITIVE.test(added.text)) {
+    found.push({
+      kind: "sends-sensitive-data",
+      severity: "high",
+      ...at,
+      detail: "sensitive data goes into a network call, next to a host new to this repo",
+    });
+  }
+  if (ctx.firstInFile)
+    for (const [re, kind] of FILE_RULES) if (re.test(added.file)) found.push({ kind, severity: level, ...at, detail: added.file });
+  return found;
+}
+
+interface LineContext {
+  /** Hosts new to the repo (see newHosts). */
+  fresh: Set<string>;
+  /** An agent-written line in the same file of the same commit uses a new host. */
+  freshInFile: boolean;
+  /** An agent-written network call starts within a few lines (calls usually span several lines). */
+  nearNetworkCall: boolean;
+  firstInFile: boolean;
+}
+
+/** How many lines below the start of a call a secret may sit and still be one of its arguments. */
+const CALL_SPAN = 8;
+
+/** Hidden characters anywhere; effects in every agent-written line; attack patterns where the session took in untrusted content. */
+function findings(added: AddedLine, taint: Taint | undefined, ctx: LineContext): Finding[] {
   const hidden = scanText(added.text, false);
-  if (!taint || taint === "clean") return hidden;
-  const code: Finding[] = [
-    ...matchRules(added.text, CODE_RULES),
-    ...(firstInFile
-      ? FILE_RULES.filter(([re]) => re.test(added.file)).map(([, kind, severity]) => ({
-          kind,
-          severity,
-          line: 1,
-          col: 1,
-          detail: added.file,
-        }))
-      : []),
-  ];
-  const oncePerKind = code.filter((f, i) => code.findIndex((g) => g.kind === f.kind) === i);
-  return [...hidden, ...oncePerKind.map((f) => ({ ...f, severity: taint === "suspicious" ? f.severity : ("medium" as Severity) }))];
+  if (!taint) return hidden;
+  const suspicious = taint === "suspicious";
+  const patterns =
+    taint === "clean"
+      ? []
+      : matchRules(added.text, CODE_RULES).map((f) => ({ ...f, severity: suspicious ? f.severity : ("medium" as Severity) }));
+  const all = [...effects(added, suspicious, ctx), ...patterns];
+  return [...hidden, ...all.filter((f, i) => all.findIndex((g) => g.kind === f.kind) === i)];
 }
 
 /** Checks every commit in the given `git rev-list` ranges. */
@@ -158,34 +213,52 @@ export function analyze(ranges: string[][], root: string): CheckResult {
     ),
   ];
   const knownSessions = new Set([...index.values()].flat().map((l) => l.session));
-  const hits: Hit[] = [];
-  let agentLines = 0;
-  for (const commit of commits) {
+  const items = commits.flatMap((commit) => {
     const [date = "", ...message] = git(["log", "-1", "--format=%cI%n%B", commit], root).split("\n");
     // Trailers are per file, not per line, so they are only trusted when this machine has no line-level record of that session.
     const trailers = trailerLinks(message.join("\n")).filter((t) => !knownSessions.has(t.session));
-    const seenFiles = new Set<string>();
-    for (const added of parseDiff(git(["show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", commit], root))) {
-      const link = lookup(index, added.text, date) ?? trailerFor(trailers, added.file);
-      if (link) agentLines++;
-      const firstInFile = !seenFiles.has(added.file);
-      seenFiles.add(added.file);
-      for (const f of findings(added, link?.taint, firstInFile)) {
-        if (ignored(added.file, f.kind)) continue;
-        hits.push({
-          ...f,
-          line: added.line,
-          commit,
-          file: added.file,
-          code: clip(showHidden(added.text.trim())),
-          session: link?.session,
-          taint: link?.taint,
-          inputs: link?.inputs ?? [],
-        });
-      }
+    return parseDiff(git(["show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", commit], root)).map((added) => ({
+      commit,
+      added,
+      link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file),
+    }));
+  });
+  const fresh = newHosts(
+    items.map((i) => i.added),
+    root,
+  );
+  const fileOf = (i: { commit: string; added: AddedLine }) => `${i.commit}:${i.added.file}`;
+  const agentItems = items.filter((i) => i.link);
+  const freshFiles = new Set(agentItems.filter((i) => hostsIn(i.added.text).some((h) => fresh.has(h))).map(fileOf));
+  const callLines = agentItems.filter((i) => NETWORK.test(i.added.text)).map((i) => ({ file: fileOf(i), line: i.added.line }));
+  const seenFiles = new Set<string>();
+  const hits: Hit[] = [];
+  for (const { commit, added, link } of items) {
+    const key = fileOf({ commit, added });
+    // Arguments follow the call's first line, so only lines at or below it count.
+    const nearNetworkCall = callLines.some((c) => c.file === key && added.line >= c.line && added.line - c.line <= CALL_SPAN);
+    const ctx = { fresh, freshInFile: freshFiles.has(key), nearNetworkCall, firstInFile: !seenFiles.has(key) };
+    seenFiles.add(key);
+    for (const f of findings(added, link?.taint, ctx)) {
+      if (ignored(added.file, f.kind)) continue;
+      hits.push({
+        ...f,
+        line: added.line,
+        commit,
+        file: added.file,
+        code: clip(showHidden(added.text.trim())),
+        session: link?.session,
+        taint: link?.taint,
+        inputs: link?.inputs ?? [],
+      });
     }
   }
-  return { commits: commits.length, agentLines, hits, blocked: hits.some((h) => h.severity === "high") };
+  return {
+    commits: commits.length,
+    agentLines: items.filter((i) => i.link).length,
+    hits,
+    blocked: hits.some((h) => h.severity === "high"),
+  };
 }
 
 /** Hits grouped per changed line, so each line and its trail are shown once. */

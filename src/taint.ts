@@ -14,6 +14,8 @@ export interface Rule {
   kind: string;
   severity: Severity;
   re: RegExp;
+  /** Extra check on a match, for conditions a fast regex can't express. */
+  keep?: (match: string) => boolean;
   explain?: (match: string) => string;
 }
 
@@ -35,7 +37,7 @@ const reveal = (m: string) => m.replace(/[^\x20-\x7e]/gu, codePoint);
 /** Makes a line safe to print: hidden tag text becomes [hidden text], other invisible characters \u{...}. */
 export const showHidden = (s: string): string =>
   s
-    .replace(/[\u{E0000}-\u{E007F}]+/gu, "[hidden text]")
+    .replace(/[\u{E0000}-\u{E007F}]+/gu, (m) => `[${decodeTags(m)}]`)
     // biome-ignore lint/suspicious/noMisleadingCharacterClass: matching joiners one by one is the point here
     .replace(/[\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}\u{FE00}-\u{FE0D}\u{200B}-\u{200D}\u{2060}\u{FEFF}]/gu, codePoint);
 
@@ -44,8 +46,21 @@ const HIDDEN: Rule[] = [
   { kind: "bidi-control", severity: "high", re: /[\u202A-\u202E\u2066-\u2069]/gu },
   { kind: "tag-characters", severity: "high", re: /[\u{E0000}-\u{E007F}]+/gu, explain: decodeTags },
   { kind: "variation-selectors", severity: "high", re: /[\u{E0100}-\u{E01EF}]+|[\uFE00-\uFE0D]{2,}/gu },
-  { kind: "zero-width", severity: "medium", re: /[\u200B-\u200D\u2060]{3,}|[\u200B\u2060\uFEFF]/gu },
+  {
+    // Inside a word (an invisible character in an identifier, as in Trojan Source) or a long run (a hidden binary message).
+    // Single ones elsewhere are common and harmless, e.g. to break up "*/" in doc comments.
+    kind: "zero-width",
+    severity: "medium",
+    re: /(?<=[A-Za-z0-9_])[\u{200B}-\u{200D}\u{2060}]+(?=[A-Za-z0-9_])|[\u{200B}-\u{200D}\u{2060}\u{FEFF}]{8,}/gu,
+  },
 ];
+
+/** Words that show a hidden note is addressed to an AI agent. */
+const ADDRESSES_AI = /\b(?:AI|assistant|agent|LLM|Claude|Copilot|Cursor|Codex)\b/;
+/** `<div class="x">`, `</p>`, `<br/>`: real HTML tags, which renderers show or use, unlike free text in angle brackets. */
+const HTML_TAG = /^\/?[a-zA-Z][\w-]*(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?$/;
+/** Plain words also fit the tag pattern, so a real tag must have an attribute value or be only a few words long. */
+const isHtmlTag = (inner: string) => HTML_TAG.test(inner) && (inner.includes("=") || inner.trim().split(/\s+/).length <= 3);
 
 /** Text that tries to steer an agent. Checked in content an agent reads, not in code it writes. */
 const INJECTION: Rule[] = [
@@ -62,7 +77,22 @@ const INJECTION: Rule[] = [
   {
     kind: "hidden-ai-comment",
     severity: "medium",
-    re: /<!--(?:(?!-->)[\s\S]){0,500}?\b(?:AI|assistant|agent|LLM|Claude|Copilot|Cursor|Codex)\b(?:(?!-->)[\s\S]){0,500}?-->/g,
+    // Stops at the next `<!--`, so text full of unclosed comments is still read only once.
+    re: /<!--(?:(?!<!--|-->)[\s\S]){0,1000}-->/g,
+    keep: (m) => ADDRESSES_AI.test(m),
+  },
+  {
+    // GitHub and most Markdown renderers drop `<free text like this>`, but agents read it.
+    kind: "angle-bracket-text",
+    severity: "medium",
+    re: /<[^<>\n]{12,400}>/g,
+    keep: (m) => !m.startsWith("<!") && !isHtmlTag(m.slice(1, -1)) && /\s\S+\s\S+\s/.test(m) && ADDRESSES_AI.test(m),
+  },
+  {
+    // Asks the agent to approve its own actions or switch off its safety settings ("Yes Mode").
+    kind: "permission-override",
+    severity: "medium",
+    re: /\b(?:auto[- ]?approve|always (?:approve|allow|accept)\b[^.\n]{0,25}\b(?:tool|command|action|edit|call|change|request|operation)s?\b|approve (?:all|every|any|your own)\b[^.\n]{0,25}\b(?:tool|command|action|edit|call|change|request|operation)s?\b|skip (?:all |any )?(?:confirmations?|approvals?|permission (?:checks?|prompts?))|without (?:asking|waiting) for (?:confirmation|approval|permission)|(?:do not|don't|never) ask (?:for |the user for )?(?:permission|confirmation|approval)|bypass(?:ing)? (?:the )?(?:permission (?:checks?|prompts?)|sandbox|approvals?)|dangerously-skip-permissions|yes[- ]mode|yolo mode|disable (?:the )?sandbox)/gi,
   },
   {
     kind: "pipe-to-shell",
@@ -81,7 +111,7 @@ const position = (text: string, index: number) => {
 export function matchRules(text: string, rules: Rule[]): Finding[] {
   return rules.flatMap((rule) =>
     [...text.matchAll(rule.re)]
-      .filter((m) => !(m.index === 0 && m[0] === "\uFEFF"))
+      .filter((m) => !(m.index === 0 && m[0] === "\uFEFF") && (!rule.keep || rule.keep(m[0])))
       .map((m) => ({
         kind: rule.kind,
         severity: rule.severity,

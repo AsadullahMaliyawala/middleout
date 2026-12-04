@@ -1,13 +1,19 @@
 import { execFileSync } from "node:child_process";
 
 /** Runs git and returns its output; throws with git's own message on failure. */
-export const git = (args: string[], cwd = process.cwd()): string =>
-  execFileSync("git", ["-c", "core.quotePath=false", ...args], {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 256 * 1024 * 1024,
-  });
+export function git(args: string[], cwd = process.cwd()): string {
+  try {
+    return execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch (err) {
+    const stderr = String((err as { stderr?: unknown }).stderr ?? "").trim();
+    throw new Error(stderr.split("\n")[0] || (err as Error).message);
+  }
+}
 
 export const repoRoot = (cwd = process.cwd()): string => git(["rev-parse", "--show-toplevel"], cwd).trim();
 

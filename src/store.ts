@@ -38,6 +38,8 @@ export const home = (): string => process.env.MIDDLEOUT_HOME ?? join(homedir(), 
 const sessionsDir = () => join(home(), "sessions");
 const sessionFile = (id: string) => join(sessionsDir(), `${id.replace(/[^\w.-]/g, "_").slice(0, 100)}.jsonl`);
 
+export const hasSession = (id: string): boolean => existsSync(sessionFile(id));
+
 export function record(e: AgentEvent): void {
   mkdirSync(sessionsDir(), { recursive: true });
   appendFileSync(sessionFile(e.session), `${JSON.stringify(e)}\n`);

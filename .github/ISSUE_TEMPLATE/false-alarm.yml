@@ -1,0 +1,30 @@
+name: False alarm
+description: Middleout flagged something harmless
+labels: [false-alarm]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: mo check / mo scan --deps / …
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What Middleout printed
+      description: The finding (kind, file, line). Remove anything private.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is harmless
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Middleout version
+      placeholder: mo --version

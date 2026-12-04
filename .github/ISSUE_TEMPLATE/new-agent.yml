@@ -1,0 +1,19 @@
+name: Support a new agent
+description: Ask for (or offer) support for another coding agent
+labels: [agent-support]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Link to its hook or plugin documentation
+  - type: textarea
+    id: payload
+    attributes:
+      label: An example hook payload, if you have one
+      render: json

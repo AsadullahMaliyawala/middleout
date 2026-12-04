@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { type AgentEvent, home, record, type Taint } from "./store";
+import { INSTRUCTION_FILES } from "./scan";
+import { type AgentEvent, hasSession, home, record, type Taint } from "./store";
 import { scanText } from "./taint";
 import { clip, isTrivial, lineId, mask, strings } from "./util";
 
@@ -141,9 +142,37 @@ export function toEvent(agent: string, raw: Json): AgentEvent {
 const REPLY: Record<string, string> = { gemini: "{}", cursor: '{"permission":"allow","continue":true}' };
 
 /** Entry point for `mo hook <agent>`. Never blocks or breaks the agent: errors go to a log file. */
+/**
+ * Instruction files (AGENTS.md, CLAUDE.md, …) go into the agent's context without any tool call a hook
+ * could see, so they are checked once, when a session's first event arrives. Only files with findings are recorded.
+ */
+function autoLoaded(agent: string, session: string, cwd: string): AgentEvent[] {
+  return INSTRUCTION_FILES.flatMap((name) => {
+    const path = join(cwd, name);
+    if (!existsSync(path) || !statSync(path).isFile() || statSync(path).size > 2_000_000) return [];
+    const findings = scanText(readFileSync(path, "utf8"), true);
+    if (!findings.length) return [];
+    return [
+      {
+        ts: new Date().toISOString(),
+        session,
+        agent,
+        cwd,
+        event: "SessionStart",
+        tool: "instructions",
+        target: name,
+        taint: "suspicious",
+        findings,
+      },
+    ];
+  });
+}
+
 export function runHook(agent: string, stdin = () => readFileSync(0, "utf8")): number {
   try {
-    record(toEvent(agent, asJson(JSON.parse(stdin()))));
+    const event = toEvent(agent, asJson(JSON.parse(stdin())));
+    if (!hasSession(event.session)) autoLoaded(agent, event.session, event.cwd).forEach(record);
+    record(event);
   } catch (err) {
     mkdirSync(home(), { recursive: true });
     appendFileSync(join(home(), "errors.log"), `${new Date().toISOString()} hook ${agent}: ${String(err)}\n`);
