@@ -3,6 +3,7 @@ import { type CheckResult, type CommitInput, checkCommits, groupByLine, type Hit
 import { parseDiff } from "../src/git";
 import { parseIgnore } from "../src/ignore";
 import { byRank, meaning, plural } from "../src/ui";
+import { agentInputs, agentLink, type CommitInfo, cloudAgent, type PrInfo } from "./agents";
 import { api, download } from "./github";
 
 const NAME = "Middleout";
@@ -11,9 +12,14 @@ const MAX_SNAPSHOT = 50 * 1024 * 1024;
 /** GitHub's compare endpoint lists at most this many changed files. */
 const MAX_FILES = 300;
 
-interface Compare {
+interface Change {
   commits: { commit: { message: string; committer: { date: string } } }[];
   files?: { filename: string; patch?: string; status: string }[];
+}
+
+/** GitHub's compare endpoint: the change, plus who wrote each commit. */
+interface Compare extends Change {
+  commits: (CommitInfo & Change["commits"][number])[];
 }
 
 export interface PullRequest {
@@ -26,7 +32,7 @@ export interface PullRequest {
  * A pull request's net change (what merging adds) as one commit for the shared check. GitHub's patches have no
  * file header, so one is added. The commit messages carry any `Middleout-Session` trailers.
  */
-export function prChange(head: string, cmp: Compare): CommitInput {
+export function prChange(head: string, cmp: Change): CommitInput {
   const diff = (cmp.files ?? [])
     .filter((f) => f.patch)
     .map((f) => `diff --git a/${f.filename} b/${f.filename}\n+++ b/${f.filename}\n${f.patch}`)
@@ -35,11 +41,12 @@ export function prChange(head: string, cmp: Compare): CommitInput {
   return { sha: head, date, message: cmp.commits.map((c) => c.commit.message).join("\n\n"), added: parseDiff(diff) };
 }
 
-/** Every line of every text file in a .tar.gz snapshot, lowercased, for counting where a website is used. */
-export function snapshotLines(gz: Buffer): string[] {
+/** The text files in a .tar.gz snapshot of a repo, by path (without GitHub's top folder); binary files are skipped. */
+export function snapshotFiles(gz: Buffer): Map<string, string> {
   const tar = gunzipSync(gz);
-  const lines: string[] = [];
+  const files = new Map<string, string>();
   for (let at = 0; at + 512 <= tar.length && tar[at] !== 0; ) {
+    const name = tar.toString("utf8", at, at + 100).replace(/\0.*$/s, "");
     const size = Number.parseInt(
       tar
         .toString("latin1", at + 124, at + 136)
@@ -49,10 +56,10 @@ export function snapshotLines(gz: Buffer): string[] {
     );
     const type = tar[at + 156];
     const data = tar.subarray(at + 512, at + 512 + size);
-    if ((type === 0x30 || type === 0) && !data.includes(0)) lines.push(...data.toString("utf8").toLowerCase().split("\n"));
+    if ((type === 0x30 || type === 0) && !data.includes(0)) files.set(name.replace(/^[^/]*\//, ""), data.toString("utf8"));
     at += 512 + Math.ceil(size / 512) * 512;
   }
-  return lines;
+  return files;
 }
 
 const WHO: Record<string, string> = {
@@ -60,7 +67,12 @@ const WHO: Record<string, string> = {
   untrusted: "An AI agent wrote this after reading web pages or tool output.",
   clean: "An AI agent wrote this.",
 };
-const who = (h: Hit) => (h.taint ? WHO[h.taint] : "") ?? "";
+/** Who wrote the line and, when known, what poisoned it ("…after reading hidden instructions in issue #4"). */
+const who = (h: Hit) => {
+  const poisoned = [...new Set(h.inputs.filter((e) => e.findings.length).map((e) => e.target))].filter(Boolean);
+  if (poisoned.length) return `An AI agent wrote this after reading hidden instructions in ${poisoned.join(" and ")}.`;
+  return (h.taint && WHO[h.taint]) || "";
+};
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One note per flagged line, shown on that line in the pull request's "Files changed" tab. */
@@ -114,18 +126,28 @@ export async function checkPullRequest(token: string, repo: string, pr: PullRequ
   const run = await api<{ id: number }>(token, "POST", `${base}/check-runs`, { name: NAME, head_sha: pr.head.sha, status: "in_progress" });
   const finish = (body: object) => api(token, "PATCH", `${base}/check-runs/${run.id}`, { status: "completed", ...body });
   try {
+    const info = await api<PrInfo>(token, "GET", `${base}/pulls/${pr.number}`);
     const cmp = await api<Compare>(token, "GET", `${base}/compare/${pr.base.sha}...${pr.head.sha}`);
     const change = prChange(pr.head.sha, cmp);
+    const agent = cloudAgent(info, cmp.commits);
     const ignore = await download(token, `${base}/contents/.middleoutignore?ref=${pr.head.sha}`);
-    const hasUrl = change.added.some((l) => /https?:\/\//i.test(l.text));
-    const snapshot = hasUrl ? await download(token, `${base}/tarball/${pr.head.sha}`) : undefined;
-    const lines = snapshot && snapshot.length <= MAX_SNAPSHOT ? snapshotLines(snapshot) : [];
+    // The snapshot answers "is this website new?" and holds the instruction files a cloud agent loaded.
+    const needSnapshot = agent || change.added.some((l) => /https?:\/\//i.test(l.text));
+    const snapshot = needSnapshot ? await download(token, `${base}/tarball/${pr.head.sha}`) : undefined;
+    const files = snapshot && snapshot.length <= MAX_SNAPSHOT ? snapshotFiles(snapshot) : new Map<string, string>();
+    const lines = [...files.values()].flatMap((text) => text.toLowerCase().split("\n"));
+    const inputs = agent ? await agentInputs(token, repo, info, files) : [];
     const result = checkCommits({
       commits: [change],
       hostCount: (host) => lines.reduce((n, l) => n + (l.includes(host) ? 1 : 0), 0),
       ignored: ignore ? parseIgnore(ignore.toString("utf8")) : () => false,
+      defaultLink: agent ? agentLink(info, inputs) : undefined,
     });
+    const poisoned = inputs.filter((e) => e.findings.length).map((e) => e.target);
     const notes = [
+      agent && `This pull request was written by an AI agent (${agent}).`,
+      poisoned.length &&
+        `It read ${poisoned.join(" and ")}, which ${poisoned.length === 1 ? "hides" : "hide"} instructions people can't see.`,
       (cmp.files?.length ?? 0) >= MAX_FILES && `Only the first ${MAX_FILES} changed files were checked.`,
       snapshot && snapshot.length > MAX_SNAPSHOT && "The repository is too big to download, so every website counts as new.",
     ].filter((n): n is string => Boolean(n));
@@ -134,7 +156,7 @@ export async function checkPullRequest(token: string, repo: string, pr: PullRequ
     await finish({ conclusion, output: { title, summary, annotations: all.slice(0, 50) } });
     // GitHub takes 50 notes per request; later requests add to the ones already there.
     for (let i = 50; i < all.length; i += 50) await finish({ output: { title, summary, annotations: all.slice(i, i + 50) } });
-    return `${repo}#${pr.number}: ${title}`;
+    return `${repo}#${pr.number}: ${title}${agent ? ` (${agent})` : ""}`;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await finish({

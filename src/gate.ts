@@ -6,7 +6,7 @@ import { type Finding, matchRules, type Rule, type Severity, scanText, showHidde
 import { clip, isTrivial, lineId } from "./util";
 
 /** Where a line of code came from: the agent session that wrote it and how tainted it was by then. */
-interface Link {
+export interface Link {
   session: string;
   taint: Taint;
   /** When the agent wrote it; a commit made earlier cannot contain it. */
@@ -215,6 +215,8 @@ export interface Source {
   ignored: (file: string, kind: string) => boolean;
   /** Line-level records of agent sessions on this machine; none on a server. */
   index?: Index;
+  /** Who wrote lines with no other record, e.g. a cloud agent that wrote the whole pull request. */
+  defaultLink?: Link;
 }
 
 /** Checks every commit in the given `git rev-list` ranges of a local repo. */
@@ -229,12 +231,16 @@ export function analyze(ranges: string[][], root: string): CheckResult {
 }
 
 /** The push check itself: links each added line to the agent session that wrote it, then applies the rules. */
-export function checkCommits({ commits, hostCount, ignored, index = new Map() }: Source): CheckResult {
+export function checkCommits({ commits, hostCount, ignored, index = new Map(), defaultLink }: Source): CheckResult {
   const knownSessions = new Set([...index.values()].flat().map((l) => l.session));
   const items = commits.flatMap(({ sha: commit, date, message, added: lines }) => {
     // Trailers are per file, not per line, so they are only trusted when this machine has no line-level record of that session.
     const trailers = trailerLinks(message).filter((t) => !knownSessions.has(t.session));
-    return lines.map((added) => ({ commit, added, link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file) }));
+    return lines.map((added) => ({
+      commit,
+      added,
+      link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file) ?? defaultLink,
+    }));
   });
   const fresh = newHosts(
     items.map((i) => i.added),
