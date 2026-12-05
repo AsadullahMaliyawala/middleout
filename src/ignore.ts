@@ -17,13 +17,11 @@ const toRegex = (glob: string): RegExp => {
 };
 
 /**
- * Reads `.middleoutignore` from the repo root. Each line is `<glob> [kind]`, e.g. `docs/` or
+ * The rules in a `.middleoutignore`. Each line is `<glob> [kind]`, e.g. `docs/` or
  * `test/** override-instructions`; `#` starts a comment.
  */
-export function loadIgnore(root: string): Ignore {
-  const path = join(root, ".middleoutignore");
-  if (!existsSync(path)) return () => false;
-  const rules = readFileSync(path, "utf8")
+export function parseIgnore(text: string): Ignore {
+  const rules = text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"))
@@ -33,3 +31,9 @@ export function loadIgnore(root: string): Ignore {
     });
   return (file, kind) => rules.some((r) => r.re.test(file) && (!r.kind || r.kind === kind));
 }
+
+/** Reads `.middleoutignore` from the repo root, if there is one. */
+export const loadIgnore = (root: string): Ignore => {
+  const path = join(root, ".middleoutignore");
+  return existsSync(path) ? parseIgnore(readFileSync(path, "utf8")) : () => false;
+};

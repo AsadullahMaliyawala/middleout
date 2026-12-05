@@ -1,21 +1,42 @@
 import { createServer } from "node:http";
+import { checkPullRequest, type PullRequest } from "./checks";
 import { installationToken, loadCredentials, sseData, verifySignature } from "./github";
 import { guardText } from "./handlers";
 
 const creds = loadCredentials();
 const log = (s: string) => console.log(`${new Date().toLocaleTimeString("sv-SE")}  ${s}`);
 
+/** Pull requests to check for an event: new or updated ones, and those whose check someone asked to re-run. */
+function pullRequestsToCheck(event: string, p: PrEvent): PullRequest[] {
+  if (event === "pull_request" && p.pull_request && ["opened", "synchronize", "reopened"].includes(p.action)) return [p.pull_request];
+  if (p.action !== "rerequested") return [];
+  return (event === "check_run" ? p.check_run : event === "check_suite" ? p.check_suite : undefined)?.pull_requests ?? [];
+}
+
+interface PrEvent {
+  action: string;
+  pull_request?: PullRequest;
+  check_run?: { pull_requests?: PullRequest[] };
+  check_suite?: { pull_requests?: PullRequest[] };
+}
+
 /** One webhook delivery: checked against the App's secret, then handled. Errors are logged, never thrown. */
 async function deliver(event: string, body: string, signature?: string): Promise<void> {
   if (!verifySignature(creds.webhook_secret, body, signature)) return log(`ignored ${event}: signature doesn't match`);
   const payload = JSON.parse(body);
   if (!payload.installation) return log(`${event}: received`);
-  try {
-    const result = await guardText(event, payload, () => installationToken(creds, payload.installation.id));
-    log(result ?? `${event}.${payload.action}: nothing to report`);
-  } catch (err) {
-    log(`${event}.${payload.action}: ${err instanceof Error ? err.message : String(err)}`);
-  }
+  let token: Promise<string> | undefined;
+  const getToken = () => (token ??= installationToken(creds, payload.installation.id));
+  const jobs = [
+    guardText(event, payload, getToken),
+    ...pullRequestsToCheck(event, payload).map(async (pr) => checkPullRequest(await getToken(), payload.repository.full_name, pr)),
+  ];
+  const results = await Promise.allSettled(jobs);
+  const lines = results.map((r) =>
+    r.status === "fulfilled" ? r.value : `error: ${r.reason instanceof Error ? r.reason.message : r.reason}`,
+  );
+  const said = lines.filter(Boolean);
+  log(said.length ? said.join("\n          ") : `${event}.${payload.action}: nothing to report`);
 }
 
 /** While developing, GitHub sends events to a smee.io channel, and this reads them from there. */

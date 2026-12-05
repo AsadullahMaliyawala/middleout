@@ -55,20 +55,26 @@ export function appJwt(appId: number, pem: string, now = Math.floor(Date.now() /
   return `${unsigned}.${sign("RSA-SHA256", Buffer.from(unsigned), pem).toString("base64url")}`;
 }
 
-/** Calls the GitHub REST API; throws with GitHub's message when the call fails. */
-export async function api<T = unknown>(token: string, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`https://api.github.com${path}`, {
+const call = (token: string, method: string, path: string, body?: unknown, accept = "application/vnd.github+json") =>
+  fetch(`https://api.github.com${path}`, {
     method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "middleout-app",
-    },
+    headers: { Authorization: `Bearer ${token}`, Accept: accept, "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "middleout-app" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+/** Calls the GitHub REST API; throws with GitHub's message when the call fails. */
+export async function api<T = unknown>(token: string, method: string, path: string, body?: unknown): Promise<T> {
+  const res = await call(token, method, path, body);
   if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Downloads raw bytes (a file's content, a repo snapshot); undefined when it doesn't exist. */
+export async function download(token: string, path: string): Promise<Buffer | undefined> {
+  const res = await call(token, "GET", path, undefined, "application/vnd.github.raw");
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`GET ${path}: ${res.status} ${await res.text()}`);
+  return Buffer.from(await res.arrayBuffer());
 }
 
 /** A short-lived token for acting on the repos of one installation. */
