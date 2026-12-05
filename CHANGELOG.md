@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-05)
 
 - **Every line is checked**, whoever wrote it: an agent can commit under a person's name. Code from an agent that read hidden instructions is still checked more strictly.
 - **Fewer false alarms:** network calls are followed until their brackets close, calls to the project's own API never count as outbound, and only dependency entries in `package.json` count as dependency changes.
