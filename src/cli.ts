@@ -64,7 +64,8 @@ const out = (s = "", code = 0): number => {
 };
 const json = (v: unknown, code = 0) => out(JSON.stringify(v, null, 2), code);
 const dim = (s: string) => styleText("dim", s);
-const time = (iso: string) => iso.replace("T", " ").slice(0, 16);
+/** Local time as "YYYY-MM-DD HH:MM" (the sv-SE locale formats dates that way). */
+const time = (iso: string) => new Date(iso).toLocaleString("sv-SE").slice(0, 16);
 /** Pads before colouring, so ANSI codes don't break column alignment. */
 const taintLabel = (t: Taint, width = 0) => styleText(TAINT_STYLE[t], t.padEnd(width));
 const findingLine = (f: Finding, where = `L${f.line}:${f.col}`) =>
