@@ -4,9 +4,10 @@ The GitHub App runs Middleout on GitHub itself: no workflow file, installed on e
 
 **What it does today**
 
+- **Pull request check.** Every pull request gets a "Middleout" check, using the same rules as `mo check`. Risky lines get a note right on the line in "Files changed", in plain words ("Sends private data to a new website"), and the check fails; lines only worth a look get a neutral result. Lines are linked to AI agents through the `Middleout-Session` lines that `mo protect` adds to commits. The Re-run button checks again.
 - **Issue and comment guard.** When an issue, comment or pull request description hides text that people can't see but AI agents read, the App adds a `hidden-instructions` label and posts one comment saying where and what. It never repeats the hidden words, so an agent reading the thread later doesn't get the instruction in plain view. When an edit removes the hidden text, the label comes off.
 
-**Planned:** the pull request check with notes on the exact lines, and stricter checks for pull requests written by cloud AI agents. See the roadmap in the main README.
+**Planned:** stricter checks for pull requests written by cloud AI agents (such as Copilot's coding agent), linked to the issue they were asked to fix. See the roadmap in the main README.
 
 ## Run your own
 
