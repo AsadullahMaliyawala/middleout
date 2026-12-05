@@ -178,20 +178,17 @@
 <rect x="555.6" y="113.0" width="8.7" height="9.8" fill="#3b82f6"/>
 <rect x="597.6" y="113.0" width="8.7" height="19.3" fill="#3b82f6"/>
 <rect x="606.0" y="113.0" width="8.7" height="19.3" fill="#3b82f6"/>
-<text x="18.0" y="166" fill="#d1d5db" textLength="571.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Catches backdoors your AI coding agent was tricked into writing.  </text>
-<text x="589.2" y="166" fill="#60a5fa" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">v0.1.0</text>
-<text x="34.8" y="204" fill="#60a5fa" font-weight="700" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Commands</text>
-<text x="51.6" y="223" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo init               </text>
-<text x="236.4" y="223" fill="#d1d5db" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Start watching your AI coding agents</text>
-<text x="51.6" y="242" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo protect            </text>
-<text x="236.4" y="242" fill="#d1d5db" textLength="378.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check what they wrote before every git push</text>
-<text x="51.6" y="261" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo scan               </text>
-<text x="236.4" y="261" fill="#d1d5db" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Look for hidden instructions in this project</text>
-<text x="51.6" y="280" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo check              </text>
-<text x="236.4" y="280" fill="#d1d5db" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check your latest commits now</text>
-<text x="51.6" y="299" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo status             </text>
-<text x="236.4" y="299" fill="#d1d5db" textLength="268.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  See what Middleout is watching</text>
-<text x="51.6" y="318" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo challenge          </text>
-<text x="236.4" y="318" fill="#d1d5db" textLength="336.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Test your agent with a trapped project</text>
-<text x="18.0" y="356" fill="#d1d5db" opacity="0.55" textLength="361.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  All commands and options: mo --help --all</text>
+<text x="18.0" y="166" fill="#d1d5db" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Stops backdoors your AI agent was tricked into writing.  </text>
+<text x="513.6" y="166" fill="#d1d5db" opacity="0.55" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">v0.1.0</text>
+<text x="34.8" y="204" fill="#60a5fa" font-weight="700" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Set up once</text>
+<text x="51.6" y="223" fill="#d1d5db" font-weight="700" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo init       </text>
+<text x="169.2" y="223" fill="#d1d5db" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Watch your AI agents</text>
+<text x="51.6" y="242" fill="#d1d5db" font-weight="700" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo protect    </text>
+<text x="169.2" y="242" fill="#d1d5db" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check every git push in this project</text>
+<text x="34.8" y="280" fill="#60a5fa" font-weight="700" textLength="58.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Anytime</text>
+<text x="51.6" y="299" fill="#d1d5db" font-weight="700" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo scan       </text>
+<text x="169.2" y="299" fill="#d1d5db" textLength="352.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Find hidden instructions in this project</text>
+<text x="51.6" y="318" fill="#d1d5db" font-weight="700" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo challenge  </text>
+<text x="169.2" y="318" fill="#d1d5db" textLength="168.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Test your AI agent</text>
+<text x="18.0" y="356" fill="#d1d5db" opacity="0.55" textLength="193.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  More: mo --help --all</text>
 </svg>

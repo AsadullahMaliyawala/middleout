@@ -34,7 +34,7 @@ body{margin:0;padding:32px max(16px,5vw);background:var(--bg);color:var(--fg);fo
 h1{margin:0 0 4px}.sum,small,p{color:var(--muted)}.sum{margin:0 0 24px}
 article{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--medium);border-radius:10px;padding:16px;margin:0 0 16px}
 article.high{border-left-color:var(--high)}header{display:flex;gap:12px;align-items:baseline}
-li.high{color:var(--high)}li.medium{color:var(--medium)}code{font:13px ui-monospace,monospace}
+li::first-letter{text-transform:uppercase}li.high{color:var(--high)}li.medium{color:var(--medium)}code{font:13px ui-monospace,monospace}
 pre{background:var(--bg);padding:10px;border-radius:6px;overflow-x:auto}ul,ol{margin:8px 0;padding-left:20px}
 </style></head><body>
 <h1>${r.blocked ? "Push stopped" : r.hits.length ? "Worth a look" : "All clear"}</h1>
