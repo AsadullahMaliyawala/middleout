@@ -117,7 +117,9 @@ export function report(r: CheckResult, notes: string[] = []) {
     const top = h && byRank([h, ...more])[0];
     return h && top ? [`**${h.file} line ${h.line}** ${meaning(top.kind)}\n\n\`\`\`\`\n${h.code}\n\`\`\`\`\n${who(h)}`] : [];
   });
-  const agentLines = `${plural(r.agentLines, "line")} in this pull request ${r.agentLines === 1 ? "was" : "were"} written by AI agents.`;
+  const agentLines = r.agentLines
+    ? `${plural(r.agentLines, "line")} in this pull request ${r.agentLines === 1 ? "was" : "were"} written by AI agents.`
+    : "No sign of an AI agent in this pull request. Every line was still checked for what it does, since agents can work under a person's account.";
   return { conclusion, title, summary: [headline, ...lines, ...notes, agentLines].join("\n\n") };
 }
 

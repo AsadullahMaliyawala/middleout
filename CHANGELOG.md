@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Every line is checked**, whoever wrote it: an agent can commit under a person's name. Code from an agent that read hidden instructions is still checked more strictly.
+- **Fewer false alarms:** network calls are followed until their brackets close, calls to the project's own API never count as outbound, and only dependency entries in `package.json` count as dependency changes.
+- **GitHub App** (in testing, `app/`): flags hidden text in issues and comments, checks every pull request with notes on the exact lines, and checks pull requests from cloud AI agents strictly when the issue they fix hides instructions.
+
 ## 0.1.0 (2026-12-05)
 
 First release.

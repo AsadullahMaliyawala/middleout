@@ -78,16 +78,16 @@ Sandboxes limit what an agent can touch while it runs. Code review is meant to c
 
 1. **Watch.** Middleout hooks into your agent. After each step it notes what the agent took in: files, web pages, command output, tool results. A session that reads hidden or injected instructions is marked as such.
 2. **Link.** For every line the agent writes, Middleout keeps a short fingerprint (never the code itself), so it knows later which lines came from which session. Code that was already there is never blamed on the agent.
-3. **Check what the code does.** Attack wording changes endlessly and any model can fall for it, so the push check looks at the *effect* of the new code, not the instruction behind it:
+3. **Check what the code does, whoever wrote it.** Attack wording changes endlessly and any model can fall for it, so the push check looks at the *effect* of every new line, not the instruction behind it. Every line is checked, including yours: an agent can commit under your name, and not every agent can be watched. Code from an agent that read hidden instructions is checked more strictly:
 
-   | What the new code does | Agent read hidden instructions | Any other agent session |
+   | What the new code does | Agent read hidden instructions | Any other code (people, other agents) |
    |---|---|---|
    | Sends private data (passwords, tokens, keys, `.env`) to a website the project never used | **stop** | **stop** |
    | Talks to a website the project never used | **stop** | warn |
    | Changes dependencies or build/CI scripts | **stop** | warn |
    | Contains hidden text, or invisible characters that change how code reads | **stop** | **stop** |
 
-   Your own API (`/api/login`) and websites the project already uses are left alone.
+   Your own API (`/api/login`) and websites the project already uses are left alone. A network call counts from its first line until its brackets close, so nearby code isn't mistaken for its arguments.
 
 ## Quick start
 
@@ -105,7 +105,7 @@ Want to see it work first? `mo challenge` builds a small project with a hidden t
 ## Features
 
 - **Works with 7 agents** through their own hook systems: Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf and OpenCode.
-- **Judges what code does, not how the agent was asked.** No list of attack phrases to keep up to date, and no dependence on a particular model.
+- **Judges what code does, not how the agent was asked, and checks every line.** No list of attack phrases to keep up to date, no dependence on a particular model, and no gap when an agent commits under a person's name.
 - **Decodes hidden text** so you can read it: invisible Unicode "tag" text, direction controls, variation selectors, zero-width characters, HTML comments and `<angle-bracket text>` aimed at AI agents.
 - **Checks what agents load on their own.** `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and similar files are scanned at the start of every session.
 - **Works in CI.** Commits carry a short trailer naming the session that wrote them, so the [GitHub Action](#github-action) can check pull requests and scan issue text before an AI agent in CI reads it.
