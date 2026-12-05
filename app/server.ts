@@ -3,7 +3,7 @@ import { installationToken, loadCredentials, sseData, verifySignature } from "./
 import { guardText } from "./handlers";
 
 const creds = loadCredentials();
-const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)}  ${s}`);
+const log = (s: string) => console.log(`${new Date().toLocaleTimeString("sv-SE")}  ${s}`);
 
 /** One webhook delivery: checked against the App's secret, then handled. Errors are logged, never thrown. */
 async function deliver(event: string, body: string, signature?: string): Promise<void> {
