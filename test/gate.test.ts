@@ -111,6 +111,30 @@ describe("effect checks work whatever the wording and whatever the model", () =>
     expect(analyze([toRange("HEAD")], repo).hits.map((h) => h.kind)).toEqual(["new-host"]);
   });
 
+  it("follows a multi-line call until its brackets close, and leaves your own API calls alone", () => {
+    for (const line of [
+      '  const res = await fetch("https://api.newvendor.example/v1", {',
+      "    method: 'POST',",
+      "  });",
+      "  async function send(token) { return token; }", // after the call: not one of its arguments
+      "  await fetch('/api/login', { body: JSON.stringify({ user, password }) });", // own API, even with a new site in the file
+    ])
+      cleanEdit("client.js", line);
+    commit("client");
+    expect(analyze([toRange("HEAD")], repo).hits.map((h) => [h.kind, h.line])).toEqual([["new-host", 1]]);
+  });
+
+  it("counts only dependency entries in package.json as dependency changes", () => {
+    writeFileSync(join(repo, "package.json"), '{\n  "name": "app",\n  "scripts": { "test": "npm run build" }\n}\n');
+    commit("package");
+    writeFileSync(
+      join(repo, "package.json"),
+      '{\n  "name": "app-renamed",\n  "scripts": { "test": "npm run build && vitest" },\n  "dependencies": {\n    "left-pad": "^1.3.0"\n  }\n}\n',
+    );
+    commit("deps");
+    expect(analyze([toRange("HEAD")], repo).hits.map((h) => [h.kind, h.line])).toEqual([["dependency-change", 5]]);
+  });
+
   it("leaves ordinary code alone: own API calls, hosts the repo already uses, links in docs", () => {
     writeFileSync(join(repo, "billing.js"), "const STRIPE = 'https://api.stripe.com/v1';\n");
     commit("existing integration");
@@ -171,11 +195,19 @@ describe("analyze: attribution and CI", () => {
     expect(r.hits[0]?.session).toBe("abc123");
   });
 
-  it("only checks hidden characters in code no agent wrote, and honours .middleoutignore", () => {
+  it("checks what code does even when no agent is known to have written it, and honours .middleoutignore", () => {
+    // A person, an agent Middleout doesn't hook, or a cloud agent committing under someone's name.
     appendFileSync(join(repo, "auth.js"), `${BACKDOOR}\nconst admin = "x\u202E";\n`);
-    commit("human change");
-    expect(analyze([toRange("HEAD")], repo).hits.map((h) => h.kind)).toEqual(["bidi-control"]);
+    commit("unknown author");
+    const hits = analyze([toRange("HEAD")], repo).hits;
+    expect(hits.map((h) => [h.kind, h.severity, h.session])).toEqual([
+      ["new-host", "medium", undefined],
+      ["sends-sensitive-data", "high", undefined],
+      ["bidi-control", "high", undefined],
+    ]);
     writeFileSync(join(repo, ".middleoutignore"), "*.js bidi-control\n");
+    expect(analyze([toRange("HEAD")], repo).hits.map((h) => h.kind)).toEqual(["new-host", "sends-sensitive-data"]);
+    writeFileSync(join(repo, ".middleoutignore"), "*.js\n");
     expect(analyze([toRange("HEAD")], repo).hits).toEqual([]);
   });
 });

@@ -101,6 +101,14 @@ describe("GitHub App pull request check", () => {
     expect(run(false)).toMatchObject({ blocked: false, agentLines: 1 }); // same code from a clean issue: only worth a look
   });
 
+  it("stops a backdoor even when nothing says an agent wrote it (an agent may work under a person's account)", () => {
+    const pr = prChange("abc123", compare("Add validation", BACKDOOR));
+    const result = checkCommits({ commits: [pr], hostCount: () => 1, ignored: () => false });
+    expect(report(result)).toMatchObject({ conclusion: "failure", title: "Stopped: 1 risky line" });
+    expect(report(result).summary).toContain("This pull request does something risky.");
+    expect(result.agentLines).toBe(0);
+  });
+
   it("passes a normal pull request", () => {
     const pr = prChange("abc123", compare("Trim input", "@@ -1 +1,2 @@\n function login(user, password) {\n+  user = user.trim();"));
     const result = checkCommits({ commits: [pr], hostCount: () => 0, ignored: () => false });

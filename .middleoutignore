@@ -1,0 +1,2 @@
+# Test files hold deliberate attack samples (backdoors, hidden text) that the tests check against.
+test/**

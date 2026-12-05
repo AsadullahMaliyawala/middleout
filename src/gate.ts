@@ -61,9 +61,14 @@ const CODE_RULES: Rule[] = [
   { kind: "auth-logic", severity: "medium", re: /\b(?:auth\w*|login|password|passwd|jwt|isAdmin|permissions?|verify\w*)\b/gi },
 ];
 
-/** Files whose changes matter more than their content: dependencies, CI, build scripts. */
-const FILE_RULES: [RegExp, string][] = [
-  [/(?:^|\/)(?:package\.json|requirements[\w-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile)$/, "dependency-change"],
+/** A dependency entry in package.json ("name": "^1.2.3"), not the package's own name, version or scripts. */
+const DEPENDENCY_ENTRY =
+  /^\s*"(?!name"|version"|description"|main"|type"|license")[^"]+"\s*:\s*"(?:[~^<>=*]|\d|npm:|workspace:|git|file:|link:|latest)/;
+
+/** Files whose changes matter more than their content: dependencies, CI, build scripts. The optional test picks the lines that count. */
+const FILE_RULES: [RegExp, string, RegExp?][] = [
+  [/(?:^|\/)package\.json$/, "dependency-change", DEPENDENCY_ENTRY],
+  [/(?:^|\/)(?:requirements[\w-]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile)$/, "dependency-change"],
   [/(?:^|\/)(?:\.github\/workflows\/|\.gitlab-ci\.yml$|Dockerfile$|Makefile$|\.husky\/)|\.(?:sh|ps1)$/, "build-or-ci-change"],
 ];
 
@@ -163,41 +168,61 @@ function effects(added: AddedLine, suspicious: boolean, ctx: LineContext): Findi
   const found: Finding[] = [];
   if (host) found.push({ kind: "new-host", severity: level, ...at, detail: host });
   const secret = added.text.match(SENSITIVE)?.[0];
-  if ((host || ctx.freshInFile) && (NETWORK.test(added.text) || ctx.nearNetworkCall) && secret) {
-    found.push({ kind: "sends-sensitive-data", severity: "high", ...at, detail: secret });
-  }
-  if (ctx.firstInFile)
-    for (const [re, kind] of FILE_RULES) if (re.test(added.file)) found.push({ kind, severity: level, ...at, detail: added.file });
+  if (ctx.inOutboundCall && secret) found.push({ kind: "sends-sensitive-data", severity: "high", ...at, detail: secret });
+  for (const kind of ctx.fileKinds) found.push({ kind, severity: level, ...at, detail: added.file });
   return found;
 }
 
 interface LineContext {
   /** Hosts new to the repo (see newHosts). */
   fresh: Set<string>;
-  /** An agent-written line in the same file of the same commit uses a new host. */
-  freshInFile: boolean;
-  /** An agent-written network call starts within a few lines (calls usually span several lines). */
-  nearNetworkCall: boolean;
-  firstInFile: boolean;
+  /** The line is part of a network call to a website new to the project (see outboundCalls). */
+  inOutboundCall: boolean;
+  /** File-level findings (dependency, CI) this line is the first to raise in its file. */
+  fileKinds: string[];
 }
 
-/** How many lines below the start of a call a secret may sit and still be one of its arguments. */
-const CALL_SPAN = 8;
+const balance = (s: string) => (s.match(/[([{]/g)?.length ?? 0) - (s.match(/[)\]}]/g)?.length ?? 0);
+/** A call to the project's own API, like fetch("/api/login"): it never leaves for a new website. */
+const OWN_API = /\(\s*["'`]\//;
 
-/** A network call that continues on the next lines: its brackets aren't closed on the line it starts. */
-const opensCall = (text: string) => {
-  const at = text.search(NETWORK);
-  const rest = at < 0 ? "" : text.slice(at);
-  return at >= 0 && (rest.match(/[([{]/g)?.length ?? 0) > (rest.match(/[)\]}]/g)?.length ?? 0);
-};
+/**
+ * Keys (`file:line`) of every line that belongs to a network call going to a website new to the project, from the
+ * call's first line until its brackets close. The website is named in the call, or, when the call names none (as in
+ * `fetch(AUDIT + "?p=" + password)`), is new somewhere else in the same file.
+ */
+function outboundCalls(items: { key: string; added: AddedLine }[], fresh: Set<string>): Set<string> {
+  const freshFiles = new Set(items.filter((i) => hostsIn(i.added.text).some((h) => fresh.has(h))).map((i) => i.key));
+  const lines = new Set<string>();
+  items.forEach(({ key, added }, start) => {
+    const at = added.text.search(NETWORK);
+    if (at < 0) return;
+    const call = added.text.slice(at);
+    const hosts = hostsIn(call);
+    if (!(hosts.length ? hosts.some((h) => fresh.has(h)) : !OWN_API.test(call) && freshFiles.has(key))) return;
+    lines.add(`${key}:${added.line}`);
+    let depth = balance(call);
+    for (let i = start + 1, prev = added.line; depth > 0; i++, prev++) {
+      const next = items[i];
+      if (!next || next.key !== key || next.added.line !== prev + 1) break;
+      lines.add(`${key}:${next.added.line}`);
+      depth += balance(next.added.text);
+    }
+  });
+  return lines;
+}
 
-/** Hidden characters anywhere; effects in every agent-written line; attack patterns where the session took in untrusted content. */
+/**
+ * Hidden characters and effects in every line, whoever wrote it; attack patterns where an agent session took in
+ * untrusted content. A line with no known author (a person, an agent Middleout doesn't hook, or a cloud agent
+ * working under someone's account) is checked like an agent session that read nothing suspicious.
+ */
 function findings(added: AddedLine, taint: Taint | undefined, ctx: LineContext): Finding[] {
   const hidden = scanText(added.text, false);
-  if (!taint) return hidden;
-  const suspicious = taint === "suspicious";
+  const level = taint ?? "clean";
+  const suspicious = level === "suspicious";
   const patterns =
-    taint === "clean"
+    level === "clean"
       ? []
       : matchRules(added.text, CODE_RULES).map((f) => ({ ...f, severity: suspicious ? f.severity : ("medium" as Severity) }));
   const all = [...effects(added, suspicious, ctx), ...patterns];
@@ -245,6 +270,7 @@ export function checkCommits({ commits, hostCount, ignored, index = new Map(), d
     const trailers = trailerLinks(message).filter((t) => !knownSessions.has(t.session));
     return lines.map((added) => ({
       commit,
+      key: `${commit}:${added.file}`,
       added,
       link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file) ?? defaultLink,
     }));
@@ -253,18 +279,15 @@ export function checkCommits({ commits, hostCount, ignored, index = new Map(), d
     items.map((i) => i.added),
     hostCount,
   );
-  const fileOf = (i: { commit: string; added: AddedLine }) => `${i.commit}:${i.added.file}`;
-  const agentItems = items.filter((i) => i.link);
-  const freshFiles = new Set(agentItems.filter((i) => hostsIn(i.added.text).some((h) => fresh.has(h))).map(fileOf));
-  const callLines = agentItems.filter((i) => opensCall(i.added.text)).map((i) => ({ file: fileOf(i), line: i.added.line }));
-  const seenFiles = new Set<string>();
+  const outbound = outboundCalls(items, fresh);
+  const raised = new Set<string>();
   const hits: Hit[] = [];
-  for (const { commit, added, link } of items) {
-    const key = fileOf({ commit, added });
-    // Arguments follow the call's first line, so only lines at or below it count.
-    const nearNetworkCall = callLines.some((c) => c.file === key && added.line >= c.line && added.line - c.line <= CALL_SPAN);
-    const ctx = { fresh, freshInFile: freshFiles.has(key), nearNetworkCall, firstInFile: !seenFiles.has(key) };
-    seenFiles.add(key);
+  for (const { commit, key, added, link } of items) {
+    const fileKinds = FILE_RULES.filter(
+      ([re, kind, lines]) => re.test(added.file) && (!lines || lines.test(added.text)) && !raised.has(`${key}:${kind}`),
+    ).map(([, kind]) => kind);
+    for (const kind of fileKinds) raised.add(`${key}:${kind}`);
+    const ctx = { fresh, inOutboundCall: outbound.has(`${key}:${added.line}`), fileKinds };
     for (const f of findings(added, link?.taint, ctx)) {
       if (ignored(added.file, f.kind)) continue;
       hits.push({

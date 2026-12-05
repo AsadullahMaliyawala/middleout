@@ -109,7 +109,7 @@ export function report(r: CheckResult, notes: string[] = []) {
   const headline = r.blocked
     ? byAgent
       ? "**An AI agent wrote risky code in this pull request.** Remove it, or merge only if you're sure it's safe."
-      : "**This code hides something.** Remove the hidden characters before merging."
+      : "**This pull request does something risky.** Look at the lines below before merging."
     : r.hits.length
       ? "Not blocking, but worth a look before merging."
       : "Nothing risky in this pull request.";

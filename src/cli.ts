@@ -274,7 +274,7 @@ function check(target: string | undefined, opts: { prePush: boolean; html?: stri
   if (opts.json) return json(result, code);
   if (!result.hits.length) return out(verdict("pass", "OK", "Nothing risky."));
   const byAgent = result.hits.some((h) => h.session);
-  const headline = `${opts.prePush ? "Push stopped. " : ""}${byAgent ? "Your AI agent wrote risky code:" : "This code hides something:"}`;
+  const headline = `${opts.prePush ? "Push stopped. " : ""}${byAgent ? "Your AI agent wrote risky code:" : "This code does something risky:"}`;
   out(`${result.blocked ? verdict("fail", "STOPPED", headline) : verdict("warn", "LOOK", "Not blocking, but worth a look:")}\n`);
   groupByLine(result.hits).forEach(printLine);
   if (opts.html) out(dim(`  Full report: ${resolve(opts.html)}`));
