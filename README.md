@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/middleout"><img src="https://img.shields.io/badge/install-npm%20i%20--g%20middleout-2563eb?style=for-the-badge&labelColor=555" alt="Install: npm i -g middleout"></a>
+  <a href="https://www.npmjs.com/package/@middleout/cli"><img src="https://img.shields.io/badge/install-npm%20i%20--g%20%40middleout%2Fcli-2563eb?style=for-the-badge&labelColor=555" alt="Install: npm i -g @middleout/cli"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c9a2a?style=for-the-badge&labelColor=555" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/runtime%20deps-0-0ea5e9?style=for-the-badge&labelColor=555" alt="Zero runtime dependencies">
   <img src="https://img.shields.io/badge/tested%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-334155?style=for-the-badge&labelColor=555" alt="Tested on Windows, macOS and Linux">
@@ -92,7 +92,7 @@ Sandboxes limit what an agent can touch while it runs. Code review is meant to c
 ## Quick start
 
 ```sh
-npm install -g middleout
+npm install -g @middleout/cli
 mo init          # watch your AI agents (each config file is backed up first)
 cd your-project
 mo protect       # check every git push in this project

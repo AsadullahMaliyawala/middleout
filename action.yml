@@ -24,13 +24,13 @@ runs:
         TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
         BODY: ${{ github.event.comment.body || github.event.issue.body || github.event.pull_request.body }}
         MIDDLEOUT_VERSION: ${{ inputs.version }}
-      run: printf '%s\n%s\n' "$TITLE" "$BODY" | npx --yes "middleout@$MIDDLEOUT_VERSION" scan --stdin
+      run: printf '%s\n%s\n' "$TITLE" "$BODY" | npx --yes -p "@middleout/cli@$MIDDLEOUT_VERSION" middleout scan --stdin
     - name: Scan repo
       if: inputs.scan == 'true' && github.event_name != 'issues' && github.event_name != 'issue_comment'
       shell: bash
       env:
         MIDDLEOUT_VERSION: ${{ inputs.version }}
-      run: npx --yes "middleout@$MIDDLEOUT_VERSION" scan .
+      run: npx --yes -p "@middleout/cli@$MIDDLEOUT_VERSION" middleout scan .
     - name: Check commits
       if: github.event_name == 'push' || startsWith(github.event_name, 'pull_request')
       shell: bash
@@ -40,7 +40,7 @@ runs:
         MIDDLEOUT_VERSION: ${{ inputs.version }}
       run: |
         if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then RANGE="$HEAD"; else RANGE="$BASE..$HEAD"; fi
-        npx --yes "middleout@$MIDDLEOUT_VERSION" check "$RANGE" --html middleout-report.html
+        npx --yes -p "@middleout/cli@$MIDDLEOUT_VERSION" middleout check "$RANGE" --html middleout-report.html
     - name: Upload attack-trail report
       if: failure()
       uses: actions/upload-artifact@v4

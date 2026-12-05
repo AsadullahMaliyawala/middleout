@@ -27,8 +27,8 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - name: Publish, unless this version is already on npm (e.g. published by hand)
         run: |
-          if npm view "middleout@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
-            echo "middleout@${GITHUB_REF_NAME#v} is already on npm"
+          if npm view "@middleout/cli@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
+            echo "@middleout/cli@${GITHUB_REF_NAME#v} is already on npm"
           else
             npm publish --provenance --access public
           fi

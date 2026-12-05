@@ -169,7 +169,7 @@ function setRecording(names: string[], opts: { on: boolean; project: boolean; dr
   for (const note of changed.map(agentNote)) if (note) out(warning(note));
   if (opts.project) out(warning("These hooks point at this computer's copy of Middleout. Keep them out of git."));
   if (/[\\/]_npx[\\/]/.test(process.argv[1] ?? ""))
-    out(warning("npx can clear its cache. To keep this working: npm i -g middleout && mo init"));
+    out(warning("npx can clear its cache. To keep this working: npm i -g @middleout/cli && mo init"));
   return out(`  Next: run ${bold("mo protect")} in each project.`);
 }
 

@@ -229,7 +229,7 @@ function assertPrivateHooksDir(root: string, dir: string): void {
   if (rel.startsWith("..") || isAbsolute(rel) || rel === ".git" || rel.startsWith(".git/")) return;
   throw new Error(
     `This repo's git hooks live in ${rel}/ (core.hooksPath), which is committed and shared, so Middleout won't change it.\n` +
-      `Add these lines to the hooks there instead (each developer needs \`npm i -g middleout\`):\n` +
+      `Add these lines to the hooks there instead (each developer needs \`npm i -g @middleout/cli\`):\n` +
       `  ${rel}/pre-push:           mo check --pre-push "$@"\n` +
       `  ${rel}/prepare-commit-msg: mo hook commit-msg "$@"`,
   );
