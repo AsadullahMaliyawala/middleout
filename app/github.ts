@@ -21,7 +21,7 @@ export const credentialsFile = () => join(home(), "app", "credentials.json");
  * comment on hidden text. Checks: write, for the pull request check. Contents and pull requests: read only.
  */
 export const manifest = (webhookUrl: string, redirectUrl: string) => ({
-  name: "Middleout",
+  name: "Middleout Guard", // "Middleout" is reserved by an existing @middleout account
   url: "https://github.com/AsadullahMaliyawala/middleout",
   description: "Stops backdoors your AI coding agent was tricked into writing, and flags hidden instructions in issues and pull requests.",
   hook_attributes: { url: webhookUrl, active: true },
