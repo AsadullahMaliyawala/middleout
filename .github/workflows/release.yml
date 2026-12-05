@@ -4,7 +4,7 @@ name: Release
 # is stored in this repo, and --provenance links every release to the commit and workflow that built it.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"] # not the moving major tag (v0) that the GitHub Action is used by
 
 permissions:
   contents: read
@@ -25,4 +25,10 @@ jobs:
       - run: npm test
       - name: Tag matches package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish --provenance --access public
+      - name: Publish, unless this version is already on npm (e.g. published by hand)
+        run: |
+          if npm view "middleout@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
+            echo "middleout@${GITHUB_REF_NAME#v} is already on npm"
+          else
+            npm publish --provenance --access public
+          fi
