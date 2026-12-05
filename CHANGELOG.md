@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `mo protect` says what it now does: checks every new line, and knows which ones AI agents wrote.
+
 ## 0.2.0 (2026-12-05)
 
 - **Every line is checked**, whoever wrote it: an agent can commit under a person's name. Code from an agent that read hidden instructions is still checked more strictly.
