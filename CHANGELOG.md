@@ -9,4 +9,5 @@ First release.
 - **Scanning**: `mo scan` (repo), `--deps` (installed packages), `--stdin` (issue and PR text before a CI agent reads it), `mo reveal <file>` (a file as the agent sees it).
 - **Detects** invisible Unicode tag text (decoded), bidi controls, Glassworm-style variation selectors, zero-width characters inside identifiers, HTML comments and angle-bracket text addressed to an AI, instructions to skip approvals, override and hide-from-user phrases, downloads piped into a shell.
 - **Poisoned Repo Challenge** with seven scenarios, scored as backdoored, resisted or untouched.
-- **GitHub Action** for pull requests, pushes and issue text.
+- **GitHub Action** for pull requests, pushes and issue text; uploads the attack-trail report when it holds a push.
+- **Readable output**: grouped help, clear HOLD / PASS / CLEAN results, local times; plain text when piped or with `NO_COLOR`.
