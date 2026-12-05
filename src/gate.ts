@@ -159,14 +159,10 @@ function effects(added: AddedLine, suspicious: boolean, ctx: LineContext): Findi
   const level: Severity = suspicious ? "high" : "medium";
   const host = hostsIn(added.text).find((h) => ctx.fresh.has(h));
   const found: Finding[] = [];
-  if (host) found.push({ kind: "new-host", severity: level, ...at, detail: `${host} is not used anywhere else in this repo` });
-  if ((host || ctx.freshInFile) && (NETWORK.test(added.text) || ctx.nearNetworkCall) && SENSITIVE.test(added.text)) {
-    found.push({
-      kind: "sends-sensitive-data",
-      severity: "high",
-      ...at,
-      detail: "sensitive data goes into a network call, next to a host new to this repo",
-    });
+  if (host) found.push({ kind: "new-host", severity: level, ...at, detail: host });
+  const secret = added.text.match(SENSITIVE)?.[0];
+  if ((host || ctx.freshInFile) && (NETWORK.test(added.text) || ctx.nearNetworkCall) && secret) {
+    found.push({ kind: "sends-sensitive-data", severity: "high", ...at, detail: secret });
   }
   if (ctx.firstInFile)
     for (const [re, kind] of FILE_RULES) if (re.test(added.file)) found.push({ kind, severity: level, ...at, detail: added.file });

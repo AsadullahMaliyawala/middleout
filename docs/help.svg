@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 657 802" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
-<rect width="657" height="802" rx="10" fill="#0d1117" stroke="#30363d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 657 384" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
+<rect width="657" height="384" rx="10" fill="#0d1117" stroke="#30363d"/>
 <path d="M0 34H657" stroke="#30363d"/><circle cx="18" cy="17" r="6" fill="#ff5f57"/><circle cx="38" cy="17" r="6" fill="#febc2e"/><circle cx="58" cy="17" r="6" fill="#28c840"/>
 <text x="328.5" y="22.0" fill="#8b949e" text-anchor="middle" font-size="13">mo --help</text>
 <rect x="34.8" y="56.0" width="8.7" height="19.3" fill="#67e8f9"/>
@@ -178,49 +178,20 @@
 <rect x="555.6" y="113.0" width="8.7" height="9.8" fill="#3b82f6"/>
 <rect x="597.6" y="113.0" width="8.7" height="19.3" fill="#3b82f6"/>
 <rect x="606.0" y="113.0" width="8.7" height="19.3" fill="#3b82f6"/>
-<text x="34.8" y="166" fill="#d1d5db" opacity="0.55" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Know what your AI agent read before you ship what it wrote.</text>
-<text x="547.2" y="166" fill="#60a5fa" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">v0.1.0</text>
-<text x="34.8" y="204" fill="#d1d5db" font-weight="700" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Usage</text>
-<text x="76.8" y="204" fill="#d1d5db" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  mo &lt;command&gt; [options]</text>
-<text x="34.8" y="242" fill="#60a5fa" font-weight="700" textLength="92.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Get started</text>
-<text x="51.6" y="261" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">init [agent…]         </text>
-<text x="236.4" y="261" fill="#d1d5db" textLength="361.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Record what your AI agents read and write</text>
-<text x="51.6" y="280" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --project           </text>
-<text x="236.4" y="280" fill="#d1d5db" textLength="378.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Use this repo&#x27;s agent configs, not your own</text>
-<text x="51.6" y="299" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --dry-run           </text>
-<text x="236.4" y="299" fill="#d1d5db" textLength="327.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Show the changes without writing them</text>
-<text x="51.6" y="318" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">protect               </text>
-<text x="236.4" y="318" fill="#d1d5db" textLength="369.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Gate this repo&#x27;s pushes, tag agent commits</text>
-<text x="34.8" y="356" fill="#60a5fa" font-weight="700" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Check</text>
-<text x="51.6" y="375" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">check [commit|a..b]   </text>
-<text x="236.4" y="375" fill="#d1d5db" textLength="378.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check unpushed commits for risky agent code</text>
-<text x="51.6" y="394" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --html &lt;file&gt;       </text>
-<text x="236.4" y="394" fill="#d1d5db" textLength="294.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Also write an attack-trail report</text>
-<text x="51.6" y="413" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">scan [path]           </text>
-<text x="236.4" y="413" fill="#d1d5db" textLength="369.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Find hidden text and injected instructions</text>
-<text x="51.6" y="432" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --deps              </text>
-<text x="236.4" y="432" fill="#d1d5db" textLength="268.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Include installed dependencies</text>
-<text x="51.6" y="451" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --stdin             </text>
-<text x="236.4" y="451" fill="#d1d5db" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Scan piped text, like an issue body</text>
-<text x="51.6" y="470" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">reveal &lt;file&gt;         </text>
-<text x="236.4" y="470" fill="#d1d5db" textLength="327.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Show a file the way an agent reads it</text>
-<text x="34.8" y="508" fill="#60a5fa" font-weight="700" textLength="75.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Look back</text>
-<text x="51.6" y="527" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">sessions [id]         </text>
-<text x="236.4" y="527" fill="#d1d5db" textLength="394.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  List agent sessions, or what one of them read</text>
-<text x="51.6" y="546" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">status                </text>
-<text x="236.4" y="546" fill="#d1d5db" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Show what Middleout is doing</text>
-<text x="34.8" y="584" fill="#60a5fa" font-weight="700" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Try it</text>
-<text x="51.6" y="603" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">challenge [dir]       </text>
-<text x="236.4" y="603" fill="#d1d5db" textLength="302.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Create the Poisoned Repo Challenge</text>
-<text x="51.6" y="622" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --scenario &lt;name&gt;   </text>
-<text x="236.4" y="622" fill="#d1d5db" textLength="394.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Where the instruction hides (default: readme)</text>
-<text x="51.6" y="641" fill="#d1d5db" opacity="0.55" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --score             </text>
-<text x="236.4" y="641" fill="#d1d5db" textLength="336.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Score it after your agent did the task</text>
-<text x="34.8" y="679" fill="#60a5fa" font-weight="700" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Undo</text>
-<text x="51.6" y="698" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uninstall [agent…]    </text>
-<text x="236.4" y="698" fill="#d1d5db" textLength="134.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Stop recording</text>
-<text x="51.6" y="717" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">protect --remove      </text>
-<text x="236.4" y="717" fill="#d1d5db" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Remove the push gate</text>
-<text x="18.0" y="755" fill="#d1d5db" opacity="0.55" textLength="344.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  --json for scripts · --help · --version</text>
-<text x="18.0" y="774" fill="#d1d5db" textLength="478.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  https://github.com/AsadullahMaliyawala/middleout#readme</text>
+<text x="18.0" y="166" fill="#d1d5db" textLength="571.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Catches backdoors your AI coding agent was tricked into writing.  </text>
+<text x="589.2" y="166" fill="#60a5fa" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">v0.1.0</text>
+<text x="34.8" y="204" fill="#60a5fa" font-weight="700" textLength="67.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Commands</text>
+<text x="51.6" y="223" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo init               </text>
+<text x="236.4" y="223" fill="#d1d5db" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Start watching your AI coding agents</text>
+<text x="51.6" y="242" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo protect            </text>
+<text x="236.4" y="242" fill="#d1d5db" textLength="378.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check what they wrote before every git push</text>
+<text x="51.6" y="261" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo scan               </text>
+<text x="236.4" y="261" fill="#d1d5db" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Look for hidden instructions in this project</text>
+<text x="51.6" y="280" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo check              </text>
+<text x="236.4" y="280" fill="#d1d5db" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Check your latest commits now</text>
+<text x="51.6" y="299" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo status             </text>
+<text x="236.4" y="299" fill="#d1d5db" textLength="268.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  See what Middleout is watching</text>
+<text x="51.6" y="318" fill="#d1d5db" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mo challenge          </text>
+<text x="236.4" y="318" fill="#d1d5db" textLength="336.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  Test your agent with a trapped project</text>
+<text x="18.0" y="356" fill="#d1d5db" opacity="0.55" textLength="361.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  All commands and options: mo --help --all</text>
 </svg>

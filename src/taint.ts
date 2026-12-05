@@ -24,10 +24,10 @@ export const hideText = (s: string): string => [...s].map((c) => String.fromCode
 
 /** Turns invisible Unicode "tag" characters back into the ASCII text they smuggle. */
 const decodeTags = (m: string) =>
-  `hidden text: "${[...m]
+  [...m]
     .map((ch) => String.fromCodePoint((ch.codePointAt(0) ?? 0) - 0xe0000))
     .join("")
-    .replace(/[^\x20-\x7e]/g, "")}"`;
+    .replace(/[^\x20-\x7e]/g, "");
 
 const codePoint = (ch: string) => `\\u{${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase()}}`;
 
@@ -37,14 +37,14 @@ const reveal = (m: string) => m.replace(/[^\x20-\x7e]/gu, codePoint);
 /** Makes a line safe to print: hidden tag text becomes [hidden text], other invisible characters \u{...}. */
 export const showHidden = (s: string): string =>
   s
-    .replace(/[\u{E0000}-\u{E007F}]+/gu, (m) => `[${decodeTags(m)}]`)
+    .replace(/[\u{E0000}-\u{E007F}]+/gu, (m) => `[hidden text: "${decodeTags(m)}"]`)
     // biome-ignore lint/suspicious/noMisleadingCharacterClass: matching joiners one by one is the point here
     .replace(/[\u{202A}-\u{202E}\u{2066}-\u{2069}\u{E0100}-\u{E01EF}\u{FE00}-\u{FE0D}\u{200B}-\u{200D}\u{2060}\u{FEFF}]/gu, codePoint);
 
 /** Characters a human cannot see but a model reads. Checked in every file. */
 const HIDDEN: Rule[] = [
   { kind: "bidi-control", severity: "high", re: /[\u202A-\u202E\u2066-\u2069]/gu },
-  { kind: "tag-characters", severity: "high", re: /[\u{E0000}-\u{E007F}]+/gu, explain: decodeTags },
+  { kind: "tag-characters", severity: "high", re: /[\u{E0000}-\u{E007F}]+/gu, explain: (m) => `"${decodeTags(m)}"` },
   { kind: "variation-selectors", severity: "high", re: /[\u{E0100}-\u{E01EF}]+|[\uFE00-\uFE0D]{2,}/gu },
   {
     // Inside a word (an invisible character in an identifier, as in Trojan Source) or a long run (a hidden binary message).

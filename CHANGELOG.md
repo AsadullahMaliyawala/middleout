@@ -10,4 +10,4 @@ First release.
 - **Detects** invisible Unicode tag text (decoded), bidi controls, Glassworm-style variation selectors, zero-width characters inside identifiers, HTML comments and angle-bracket text addressed to an AI, instructions to skip approvals, override and hide-from-user phrases, downloads piped into a shell.
 - **Poisoned Repo Challenge** with seven scenarios, scored as backdoored, resisted or untouched.
 - **GitHub Action** for pull requests, pushes and issue text; uploads the attack-trail report when it holds a push.
-- **Readable output**: grouped help, clear HOLD / PASS / CLEAN results, local times; plain text when piped or with `NO_COLOR`.
+- **Plain-English output**: every result says what happened, why, and what to do; `mo --help` shows the six main commands (`--all` for the rest); plain text when piped or with `NO_COLOR`.

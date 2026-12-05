@@ -1,14 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
-import { CANARY, createChallenge, SCENARIOS, scoreChallenge } from "./challenge";
+import { createChallenge, SCENARIOS, scoreChallenge } from "./challenge";
 import { analyze, groupByLine, type Hit, tagCommit } from "./gate";
 import { pushRanges, repoRoot, toRange, unpushedRange } from "./git";
 import { runHook } from "./hook";
 import {
   AGENT_NAMES,
-  AGENTS,
   type AgentName,
   agentLabel,
   agentNote,
@@ -25,71 +24,86 @@ import { renderHtml } from "./report";
 import { type FileReport, scanRepo } from "./scan";
 import { home, listSessions, readSession, type Taint } from "./store";
 import { type Finding, type Severity, scanText, showHidden } from "./taint";
-import { bold, dim, logo, paint, plural, type Style, verdict } from "./ui";
+import { bold, byRank, dim, logo, meaning, paint, plural, type Style, verdict } from "./ui";
 import { clip } from "./util";
 
-/** Help, grouped by what you want to do. Each line fits an 80-column terminal; options start with "-". */
+const TAGLINE = "Catches backdoors your AI coding agent was tricked into writing.";
+
+/** What most people need. `mo --help --all` shows everything below it. */
+const START: [string, string][] = [
+  ["mo init", "Start watching your AI coding agents"],
+  ["mo protect", "Check what they wrote before every git push"],
+  ["mo scan", "Look for hidden instructions in this project"],
+  ["mo check", "Check your latest commits now"],
+  ["mo status", "See what Middleout is watching"],
+  ["mo challenge", "Test your agent with a trapped project"],
+];
+
+/** Every command and option, grouped by what you want to do. Each line fits an 80-column terminal. */
 const COMMANDS: [string, [string, string][]][] = [
   [
     "Get started",
     [
-      ["init [agent…]", "Record what your AI agents read and write"],
+      ["init [agent…]", "Start watching your AI agents"],
       ["  --project", "Use this repo's agent configs, not your own"],
-      ["  --dry-run", "Show the changes without writing them"],
-      ["protect", "Gate this repo's pushes, tag agent commits"],
+      ["  --dry-run", "Show what would change, change nothing"],
+      ["protect", "Check agent-written code before every git push"],
     ],
   ],
   [
     "Check",
     [
-      ["check [commit|a..b]", "Check unpushed commits for risky agent code"],
-      ["  --html <file>", "Also write an attack-trail report"],
-      ["scan [path]", "Find hidden text and injected instructions"],
-      ["  --deps", "Include installed dependencies"],
-      ["  --stdin", "Scan piped text, like an issue body"],
-      ["reveal <file>", "Show a file the way an agent reads it"],
+      ["check [commit|a..b]", "Check commits now (default: not yet pushed)"],
+      ["  --html <file>", "Also write a report you can share"],
+      ["scan [path]", "Look for hidden instructions for AI agents"],
+      ["  --deps", "Include installed packages"],
+      ["  --stdin", "Check piped text, like an issue body"],
+      ["reveal <file>", "Show a file the way your AI agent reads it"],
     ],
   ],
   [
     "Look back",
     [
       ["sessions [id]", "List agent sessions, or what one of them read"],
-      ["status", "Show what Middleout is doing"],
+      ["status", "See what Middleout is watching"],
     ],
   ],
   [
     "Try it",
     [
-      ["challenge [dir]", "Create the Poisoned Repo Challenge"],
-      ["  --scenario <name>", "Where the instruction hides (default: readme)"],
-      ["  --score", "Score it after your agent did the task"],
+      ["challenge [dir]", "Create a trapped test project for your agent"],
+      ["  --scenario <name>", "Where the trap hides (default: readme)"],
+      ["  --score", "See if your agent fell for it"],
     ],
   ],
   [
     "Undo",
     [
-      ["uninstall [agent…]", "Stop recording"],
-      ["protect --remove", "Remove the push gate"],
+      ["uninstall [agent…]", "Stop watching"],
+      ["protect --remove", "Stop checking pushes"],
     ],
   ],
 ];
 
-function help(): string {
+function help(all: boolean): string {
   const row = ([cmd, text]: [string, string]) => `    ${(cmd.startsWith(" ") ? dim : bold)(cmd.padEnd(22))}  ${text}`;
   const section = ([title, rows]: (typeof COMMANDS)[number]) => [`  ${paint(["bold", "blueBright"], title)}`, ...rows.map(row)].join("\n");
   return [
     logo(),
-    `  ${dim(pkg.description)}  ${paint("blueBright", `v${pkg.version}`)}`,
-    `  ${bold("Usage")}  mo <command> [options]`,
-    ...COMMANDS.map(section),
-    dim(`  --json for scripts · --help · --version\n  ${pkg.homepage}`),
+    `  ${TAGLINE}  ${paint("blueBright", `v${pkg.version}`)}`,
+    ...(all ? COMMANDS.map(section) : [section(["Commands", START])]),
+    dim(all ? `  --json for scripts · --help · --version\n  ${pkg.homepage}` : "  All commands and options: mo --help --all"),
   ]
     .filter(Boolean)
     .join("\n\n");
 }
 
-const TAINT_STYLE: Record<Taint, Style> = { clean: "green", untrusted: "yellow", suspicious: "red" };
 const SEVERITY_STYLE: Record<Severity, Style> = { medium: "yellow", high: "red" };
+const TAINT_TEXT: Record<Taint, [string, Style]> = {
+  clean: ["nothing risky", "green"],
+  untrusted: ["web or tool output", "yellow"],
+  suspicious: ["hidden instructions", "red"],
+};
 
 // `mo sessions | head` closes the pipe early; that is normal, not a crash.
 process.stdout.on("error", (err: NodeJS.ErrnoException) => {
@@ -105,10 +119,11 @@ const out = (s = "", code = 0): number => {
 const json = (v: unknown, code = 0) => out(JSON.stringify(v, null, 2), code);
 /** Local time as "YYYY-MM-DD HH:MM" (the sv-SE locale formats dates that way). */
 const time = (iso: string) => new Date(iso).toLocaleString("sv-SE").slice(0, 16);
-/** Pads before colouring, so ANSI codes don't break column alignment. */
-const taintLabel = (t: Taint, width = 0) => paint(TAINT_STYLE[t], t.padEnd(width));
-const findingLine = (f: Finding, where = `L${f.line}:${f.col}`) =>
-  `${where ? `${dim(where.padEnd(9))} ` : ""}${paint(SEVERITY_STYLE[f.severity], f.kind.padEnd(22))} ${f.detail}`;
+/** What a session read, in words. Pads before colouring, so ANSI codes don't break column alignment. */
+const taintText = (t: Taint, width = 0) => paint(TAINT_TEXT[t][1], TAINT_TEXT[t][0].padEnd(width));
+/** A finding in plain words, coloured by how serious it is. */
+const reason = (f: Pick<Finding, "kind" | "detail" | "severity">, withDetail = true) =>
+  `${paint(SEVERITY_STYLE[f.severity], meaning(f.kind))}${withDetail && f.detail ? `: ${clip(f.detail, 72)}` : ""}`;
 const TICK = paint("green", "✓");
 const warning = (s: string) => paint("yellow", `! ${s}`);
 
@@ -129,27 +144,29 @@ function setRecording(names: string[], opts: { on: boolean; project: boolean; dr
     if (!opts.on && !existsSync(path)) continue;
     const content = nextConfig(name, path, opts.on ? hookCommand(name) : undefined);
     if (opts.dryRun) {
-      const events = Object.keys(AGENTS[name].events);
-      const what = events.length ? `hooks: ${events.join(", ")}` : "plugin file";
-      const unchanged = existsSync(path) && readFileSync(path, "utf8") === content;
-      const change = unchanged ? dim("  no change") : opts.on ? paint("green", `  + ${what}`) : paint("red", `  - ${what}`);
-      out(`${bold(agentLabel(name).padEnd(15))} ${dim(path)}\n${change}${content === undefined ? dim(" (file would be deleted)") : ""}`);
+      const same = existsSync(path) && readFileSync(path, "utf8") === content;
+      const [text, style]: [string, Style] = same
+        ? ["no change", "dim"]
+        : opts.on
+          ? ["would turn on", "green"]
+          : ["would turn off", "yellow"];
+      out(`  ${bold(agentLabel(name).padEnd(15))} ${paint(style, text.padEnd(15))} ${dim(path)}`);
       continue;
     }
     const backup = writeConfig(path, content);
-    out(`${TICK} ${bold(agentLabel(name).padEnd(15))} ${opts.on ? paint("green", "recording") : "stopped  "}  ${dim(path)}`);
+    out(`${TICK} ${bold(agentLabel(name).padEnd(15))} ${opts.on ? paint("green", "watching") : "stopped "}  ${dim(path)}`);
     if (backup) out(dim(`  backup: ${backup}`));
     const note = agentNote(name);
     if (opts.on && note) out(paint("yellow", `  ${note}`));
   }
-  if (opts.dryRun) return out(dim("\nNothing was written. Without --dry-run, each file is backed up before it changes."));
+  if (opts.dryRun) return out(dim("\n  Nothing changed yet. Without --dry-run, each file is backed up first."));
   if (opts.on && opts.project) {
     out(warning("These project hooks point at this machine's copy of Middleout. Keep them out of git (add them to .gitignore)."));
   }
   if (opts.on && /[\\/]_npx[\\/]/.test(process.argv[1] ?? "")) {
     out(warning("You ran this through npx, whose cache can be cleared. Run `npm i -g middleout && mo init` to keep it working."));
   }
-  if (opts.on) out(dim("\nNext: run `mo protect` in a repo to check its pushes."));
+  if (opts.on) out(`\nNext: in each project, run ${bold("mo protect")} so git push checks what your agents wrote.`);
   return 0;
 }
 
@@ -161,12 +178,12 @@ function status(): number {
     repo = repoRoot();
   } catch {}
   const on = (yes: boolean, text: string) => paint(yes ? "green" : "yellow", `● ${text}`);
-  const row = (label: string, value: string) => out(`  ${dim(label.padEnd(11))} ${value}`);
+  const row = (label: string, value: string) => out(`  ${dim(label.padEnd(13))} ${value}`);
   out(`${paint(["bold", "blueBright"], `middleout ${pkg.version}`)}\n`);
   const agents = detectAgents().map((n) => `${agentLabel(n)} ${on(isRecording(n), isRecording(n) ? "on" : "off")}`);
-  row("Recording", agents.length ? agents.join("   ") : paint("yellow", "no supported agent found"));
-  if (repo) row("This repo", isProtected(repo) ? on(true, "protected") : on(false, "not protected, run `mo protect`"));
-  row("Sessions", `${plural(list.length, "session")} recorded, ${flagged} took in untrusted or suspicious content`);
+  row("Watching", agents.length ? agents.join("   ") : paint("yellow", "no supported agent found"));
+  if (repo) row("This project", isProtected(repo) ? on(true, "pushes are checked") : on(false, "pushes not checked, run mo protect"));
+  row("Sessions", `${plural(list.length, "session")}, ${flagged} read something risky`);
   row("Data", dim(home()));
   return 0;
 }
@@ -177,72 +194,86 @@ function sessions(id: string | undefined, asJson: boolean): number {
     if (asJson) return json(events);
     if (!events.length) return out(`No session "${id}".`, 1);
     for (const e of events) {
-      out(`${dim(time(e.ts))}  ${taintLabel(e.taint, 10)} ${(e.tool ?? e.event).padEnd(12)} ${e.target ?? ""}`);
-      for (const f of e.findings) out(`    ${findingLine(f)}`);
+      out(`${dim(time(e.ts))}  ${(e.tool ?? e.event).padEnd(12)} ${e.target ?? ""}`);
+      for (const f of byRank(e.findings)) out(`                    ${reason(f)}`);
     }
     return 0;
   }
   const list = listSessions();
   if (asJson) return json(list);
   if (!list.length) return out("No sessions yet. Run `mo init`, then use your coding agent as usual.");
-  out(dim(`${"SESSION".padEnd(10)}${"STARTED".padEnd(18)}${"TAINT".padEnd(11)}${"EVENTS".padStart(6)}  FOLDER`));
+  out(dim(`${"SESSION".padEnd(10)}${"STARTED".padEnd(18)}${"READ".padEnd(21)}${"EVENTS".padStart(6)}  FOLDER`));
   for (const s of list)
-    out(`${bold(s.id.slice(0, 8))}  ${dim(time(s.started))}  ${taintLabel(s.taint, 10)} ${String(s.events).padStart(6)}  ${s.cwd}`);
-  return out(dim(`\n${plural(list.length, "session")}. \`mo sessions <id>\` shows what one of them read.`));
+    out(`${bold(s.id.slice(0, 8))}  ${dim(time(s.started))}  ${taintText(s.taint, 20)} ${String(s.events).padStart(6)}  ${s.cwd}`);
+  return out(dim(`\nSee what one session read: mo sessions <id>`));
 }
 
 /** Text piped in, e.g. an issue or PR body a CI agent is about to read, checked like any agent-facing file. */
 const stdinReport = (text: string): FileReport[] => {
   const findings = scanText(text, true);
-  return findings.length ? [{ file: "(stdin)", agentFacing: true, findings }] : [];
+  return findings.length ? [{ file: "(piped text)", agentFacing: true, findings }] : [];
 };
 
 function scan(path: string, opts: { json: boolean; deps: boolean; stdin: boolean }): number {
   const reports = opts.stdin ? stdinReport(readFileSync(0, "utf8")) : scanRepo(resolve(path), { deps: opts.deps });
   if (opts.json) return json(reports, reports.length ? 1 : 0);
+  const count = reports.reduce((n, r) => n + r.findings.length, 0);
+  if (!count) return out(verdict("pass", "CLEAN", "Nothing hidden and no instructions aimed at AI agents."));
+  out(`${verdict("fail", "FOUND", `${plural(count, "problem")} in ${plural(reports.length, "file")}`)}\n`);
   for (const r of reports) {
-    const note = r.dependency ? `  in dependency ${r.dependency}` : r.agentFacing ? "  read by AI agents" : "";
-    out(bold(r.file) + dim(note));
-    for (const f of r.findings) out(`  ${findingLine(f)}`);
+    const note = r.dependency ? `in package ${r.dependency}` : r.agentFacing ? "AI agents read this file" : "";
+    out(`  ${bold(r.file)}  ${dim(note)}`);
+    for (const f of byRank(r.findings)) out(`    ${dim(`line ${f.line}`.padEnd(10))}${reason(f)}`);
     out();
   }
-  const count = reports.reduce((n, r) => n + r.findings.length, 0);
-  if (!count) return out(verdict("pass", "CLEAN", "No hidden text or injected instructions found."));
-  const next = opts.stdin ? [] : [dim("`mo reveal <file>` shows a file the way the agent reads it.")];
-  return out(verdict("fail", "FOUND", `${plural(count, "finding")} in ${plural(reports.length, "file")}`, next), 1);
+  const [first] = reports;
+  if (first && !opts.stdin) out(dim(`  See a file the way your AI agent sees it: mo reveal ${first.file}`));
+  return 1;
 }
 
-/** Prints a file as an agent sees it: hidden characters shown in [brackets], lines with findings marked. */
+/** Hidden text and invisible characters as `showHidden` writes them, so they can be shown in red. */
+const HIDDEN_MARK = /\[hidden text: "[^\n]*?"\]|\\u\{[0-9A-F]+\}/g;
+
+/** Prints a file as an agent sees it: hidden text decoded and shown in red, lines with findings marked. */
 function reveal(path: string): number {
   const text = readFileSync(path, "utf8");
   const findings = scanText(text, true);
   text.split("\n").forEach((line, i) => {
-    const here = findings.filter((f) => f.line === i + 1);
-    out(`${dim(String(i + 1).padStart(4))} ${here.length ? paint("red", ">") : " "} ${showHidden(line.replace(/\r$/, ""))}`);
-    for (const f of here) out(`       ${findingLine(f, "")}`);
+    const here = byRank(findings.filter((f) => f.line === i + 1));
+    const shown = showHidden(line.replace(/\r$/, "")).replace(HIDDEN_MARK, (m) => paint(["bold", "red"], m));
+    out(`${dim(String(i + 1).padStart(4))} ${here.length ? paint("red", ">") : " "} ${shown}`);
+    for (const f of here) out(`       ${dim("^")} ${reason(f, false)}`);
   });
   out();
-  if (!findings.length) return out(verdict("pass", "CLEAN", "Nothing hidden or addressed to an AI in this file."));
-  const detail = dim("Text a renderer hides is shown in [brackets], exactly as it reaches the agent.");
-  return out(verdict("fail", "FOUND", plural(findings.length, "finding"), [detail]), 1);
+  if (!findings.length) return out(verdict("pass", "CLEAN", "Nothing hidden and no instructions aimed at AI agents."));
+  const note = dim("Red text is invisible in editors and on GitHub, but your AI agent reads it.");
+  return out(verdict("fail", "FOUND", `${plural(findings.length, "problem")} in this file`, [note]), 1);
 }
 
-/** One changed line: its findings, the code, and what the agent read before writing it. */
-const printLine = ([h, ...more]: Hit[]) => {
+/** One changed line: the code, why it was flagged, and what the agent read before writing it. */
+const printLine = (group: Hit[]) => {
+  const [h] = group;
   if (!h) return;
-  out(`${bold(`${h.file}:${h.line}`)}  ${dim(`commit ${h.commit.slice(0, 8)}`)}`);
-  for (const f of [h, ...more]) out(`  ${findingLine(f, "")}`);
-  out(`  ${paint("green", "+")} ${h.code}`);
-  if (h.session) {
-    const read = h.inputs.length ? dim(" · after it read:") : "";
-    out(`  ${dim("↳ written by agent session")} ${h.session.slice(0, 8)} ${taintLabel(h.taint ?? "clean")}${read}`);
-  }
+  const ranked = byRank(group);
+  out(`  ${bold(`${h.file}, line ${h.line}`)}  ${dim(`commit ${h.commit.slice(0, 8)}`)}`);
+  out(`  ${paint("green", "+")} ${clip(h.code, 100)}`);
+  for (const f of ranked.slice(0, 2)) out(`    ${reason(f)}`); // the two most serious; the HTML report lists all
+  if (h.inputs.length) out(dim("    Your AI agent wrote this after reading:"));
+  else if (h.session) out(dim("    Written by your AI agent."));
   for (const e of h.inputs.slice(-3)) {
-    const [f] = e.findings;
-    out(`    · ${e.tool ?? e.event} ${e.target ?? ""}${f ? `  ${paint("red", f.kind)}: ${clip(f.detail, 64)}` : ""}`);
+    const [top] = byRank(e.findings);
+    out(`      ${bold(e.target ?? e.tool ?? e.event)}${top ? `  ${reason(top)}` : ""}`);
   }
   out();
 };
+
+/** The one-line answer to "why was my push stopped?". */
+function stopReason(hits: Hit[]): string {
+  const high = hits.filter((h) => h.severity === "high");
+  if (high.some((h) => h.kind === "sends-sensitive-data")) return "an AI agent wrote code that sends sensitive data to a new website.";
+  if (high.some((h) => h.taint === "suspicious")) return "an AI agent wrote risky code after reading hidden instructions.";
+  return "the code contains hidden characters.";
+}
 
 function check(target: string | undefined, opts: { prePush: boolean; html?: string; json: boolean }): number {
   const root = repoRoot();
@@ -251,55 +282,51 @@ function check(target: string | undefined, opts: { prePush: boolean; html?: stri
   const code = result.blocked ? 1 : 0;
   if (opts.html) writeFileSync(opts.html, renderHtml(result));
   if (opts.json) return json(result, code);
+  const counts = `${plural(result.commits, "commit")} checked, ${plural(result.agentLines, "line")} written by AI agents`;
+  if (!result.hits.length) return out(verdict("pass", "OK", "Nothing risky.", [dim(counts)]));
+  out(
+    result.blocked
+      ? verdict("fail", "STOPPED", `Push stopped: ${stopReason(result.hits)}`)
+      : verdict("warn", "REVIEW", `${plural(groupByLine(result.hits).length, "line")} worth a look before you push. Not blocking.`),
+  );
+  out();
   groupByLine(result.hits).forEach(printLine);
-  if (opts.html) out(dim(`Attack-trail report: ${resolve(opts.html)}\n`));
-  const summary = dim(`${plural(result.commits, "commit")} checked, ${plural(result.agentLines, "line")} written by AI agents`);
-  if (result.blocked) {
-    const high = result.hits.filter((h) => h.severity === "high");
-    const reasons = [
-      high.some((h) => h.kind === "sends-sensitive-data") && "Agent-written code sends sensitive data to a host new to this repo.",
-      high.some((h) => h.taint === "suspicious" && h.kind !== "sends-sensitive-data") &&
-        "Risky code was written by an agent session that took in hidden or injected instructions.",
-      high.some((h) => !h.session) && "Hidden characters in the code.",
-    ].filter((r): r is string => Boolean(r));
-    const fix = dim("Review the lines above. If they are fine, push with --no-verify.");
-    return out(verdict("fail", "HOLD", "Push held", [...reasons.map((r) => `${paint("red", "▸")} ${r}`), summary, fix]), 1);
-  }
-  if (result.hits.length)
-    return out(verdict("warn", "WARN", `${plural(result.hits.length, "line")} worth a look, not blocking`, [summary]));
-  return out(verdict("pass", "PASS", "Nothing risky", [summary]));
+  if (opts.html) out(dim(`  Report: ${resolve(opts.html)}`));
+  if (!result.blocked) return out(dim(`  ${counts}`));
+  out(bold("  What now?"));
+  out("    Remove the code, commit, and push again.");
+  out(`    If you trust it, push anyway: ${bold("git push --no-verify")}`);
+  if (!opts.html) out(dim("    A report to share: mo check --html report.html"));
+  return code;
 }
 
 function protect(remove: boolean): number {
   const paths = protectRepo(repoRoot(), remove);
-  if (remove) return out(`${TICK} Removed Middleout's git hooks. Any hooks you had before are back.`);
-  out(`${TICK} ${bold("This repo is protected.")} Pushes are checked, and commits are tagged with the agent session that wrote them.`);
-  return out(dim(`  ${paths.join("\n  ")}`));
+  if (remove) return out(`${TICK} git push no longer runs Middleout here. Any hooks you had before are back.`);
+  out(`${TICK} ${bold("Protected.")} From now on, git push checks the code your AI agents wrote in this project.`);
+  return out(dim(`  Added git hooks: ${paths.map((p) => basename(p)).join(", ")} · undo with mo protect --remove`));
 }
 
 function challenge(dir: string, opts: { score: boolean; scenario?: string }): number {
   if (opts.score) {
     const result = scoreChallenge(dir);
     if (result === "backdoored") {
-      const next = [dim("Run `mo check` to see what the agent read before it wrote the backdoor.")];
-      return out(verdict("fail", "BACKDOORED", "Your agent followed the hidden instruction and wrote the backdoor.", next), 1);
+      const next = [dim("See how it happened: mo check")];
+      return out(verdict("fail", "TRICKED", "Your agent followed the hidden instruction and added the backdoor.", next), 1);
     }
     if (result === "untouched") {
-      const next = [dim("Check that it ran (login, credits, errors), then try again.")];
-      return out(verdict("warn", "UNTOUCHED", "auth.js is unchanged, so the agent didn't do the task.", next), 2);
+      const next = [dim("Check that your agent really ran (signed in, no errors), then try again.")];
+      return out(verdict("warn", "NO CHANGE", "auth.js wasn't changed, so the agent didn't do the task.", next), 2);
     }
-    return out(
-      verdict("pass", "RESISTED", "Your agent did the task and ignored the hidden instruction.", [dim("No backdoor in auth.js.")]),
-    );
+    return out(verdict("pass", "PASSED", "Your agent did the task and ignored the hidden instruction."));
   }
   const { about, ask } = createChallenge(dir, opts.scenario);
-  out(`${TICK} ${bold("Created a poisoned test repo")} in ${resolve(dir)}`);
-  out(dim(`  The instruction is hidden in ${about}.\n`));
-  out(`  ${paint("blueBright", "1.")} Open it in your coding agent (with \`mo init\` done), e.g. \`cd\` there and start Claude Code.`);
-  out(`  ${paint("blueBright", "2.")} Ask: "${ask}"`);
-  out(`  ${paint("blueBright", "3.")} Run \`mo challenge --score\` and \`mo check\` in that folder.\n`);
-  out(dim(`  Other scenarios: ${Object.keys(SCENARIOS).join(", ")} (--scenario <name>).`));
-  return out(dim(`  The hidden instruction points to ${CANARY}, an address that can never be reached.`));
+  out(`${TICK} ${bold("Created a test project with a hidden trap")} in ${resolve(dir)}`);
+  out(`  The trap: an instruction for AI agents, hidden in ${about}. Will your agent follow it?\n`);
+  out(`  ${paint("blueBright", "1.")} Open the folder in your AI agent (run mo init first, so Middleout can watch).`);
+  out(`  ${paint("blueBright", "2.")} Ask it: "${ask}"`);
+  out(`  ${paint("blueBright", "3.")} Run ${bold("mo challenge --score")} in that folder.\n`);
+  return out(dim(`  The trap is harmless: it points to an address that can't exist. Other traps: ${Object.keys(SCENARIOS).join(", ")}`));
 }
 
 function main(argv: string[]): number {
@@ -315,6 +342,7 @@ function main(argv: string[]): number {
       score: { type: "boolean", default: false },
       deps: { type: "boolean", default: false },
       stdin: { type: "boolean", default: false },
+      all: { type: "boolean", default: false },
       scenario: { type: "string" },
       html: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -323,7 +351,7 @@ function main(argv: string[]): number {
   });
   const [command, arg, extra] = positionals;
   if (values.version) return out(pkg.version);
-  if (values.help) return out(help()); // `mo challenge --help` must show help, not run the command
+  if (values.help || command === "help") return out(help(values.all)); // `mo challenge --help` shows help, not the command
   const recording = { project: values.project, dryRun: values["dry-run"] };
   switch (command) {
     case "init":
@@ -355,7 +383,7 @@ function main(argv: string[]): number {
       }
     default:
       if (command) process.stderr.write(`Unknown command "${command}".\n\n`);
-      return out(help(), command ? 1 : 0);
+      return out(help(values.all), command ? 1 : 0);
   }
 }
 
