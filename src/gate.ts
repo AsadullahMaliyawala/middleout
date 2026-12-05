@@ -129,26 +129,28 @@ const LOCAL_OR_SCHEMA_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|(?:www\.)?w3
 const PROSE_FILE = /\.(?:md|mdx|txt|rst)$/i;
 
 /**
- * Hosts that the checked lines introduce: added in this range and found nowhere else in the repository at HEAD.
+ * Hosts that the checked lines introduce: added in these commits and found nowhere else in the project.
  * A backdoor has to send data somewhere, and that somewhere is almost always new to the project.
  */
-function newHosts(lines: AddedLine[], root: string): Set<string> {
+function newHosts(lines: AddedLine[], hostCount: (host: string) => number): Set<string> {
   const added = new Map<string, number>();
   for (const l of lines) {
     if (PROSE_FILE.test(l.file)) continue;
     for (const host of hostsIn(l.text)) if (!LOCAL_OR_SCHEMA_HOST.test(host)) added.set(host, (added.get(host) ?? 0) + 1);
   }
-  const inRepo = (host: string) => {
-    try {
-      return git(["grep", "-c", "-i", "-F", host, "HEAD", "--"], root)
-        .split("\n")
-        .reduce((n, l) => n + Number(l.split(":").at(-1) || 0), 0);
-    } catch {
-      return 0; // git grep exits non-zero when nothing matches
-    }
-  };
-  return new Set([...added].filter(([host, count]) => inRepo(host) <= count).map(([host]) => host));
+  return new Set([...added].filter(([host, count]) => hostCount(host) <= count).map(([host]) => host));
 }
+
+/** How often `host` appears in the repo at HEAD (case-insensitive). */
+const gitHostCount = (root: string) => (host: string) => {
+  try {
+    return git(["grep", "-c", "-i", "-F", host, "HEAD", "--"], root)
+      .split("\n")
+      .reduce((n, l) => n + Number(l.split(":").at(-1) || 0), 0);
+  } catch {
+    return 0; // git grep exits non-zero when nothing matches
+  }
+};
 
 /**
  * What a backdoor has to do, however the instruction was worded and whichever model wrote it: call a host the
@@ -195,33 +197,48 @@ function findings(added: AddedLine, taint: Taint | undefined, ctx: LineContext):
   return [...hidden, ...all.filter((f, i) => all.findIndex((g) => g.kind === f.kind) === i)];
 }
 
-/** Checks every commit in the given `git rev-list` ranges. */
+/** One commit to check, read from a local repo (the CLI) or from the GitHub API (the App). */
+export interface CommitInput {
+  sha: string;
+  /** Committer date, ISO 8601. */
+  date: string;
+  message: string;
+  added: AddedLine[];
+}
+
+/** Everything the push check needs, so the same rules run on a local repo and on GitHub. */
+export interface Source {
+  commits: CommitInput[];
+  /** How often a host appears in the project at the newest checked commit. */
+  hostCount: (host: string) => number;
+  /** Paths and findings the project chose to ignore (.middleoutignore). */
+  ignored: (file: string, kind: string) => boolean;
+  /** Line-level records of agent sessions on this machine; none on a server. */
+  index?: Index;
+}
+
+/** Checks every commit in the given `git rev-list` ranges of a local repo. */
 export function analyze(ranges: string[][], root: string): CheckResult {
-  const index = linkIndex(root);
-  const ignored = loadIgnore(root);
-  const commits = [
-    ...new Set(
-      ranges.flatMap((r) =>
-        git(["rev-list", "--reverse", "--no-merges", ...r], root)
-          .split("\n")
-          .filter(Boolean),
-      ),
-    ),
-  ];
+  const shas = [...new Set(ranges.flatMap((r) => git(["rev-list", "--reverse", "--no-merges", ...r], root).split("\n")))].filter(Boolean);
+  const commits = shas.map((sha) => {
+    const [date = "", ...message] = git(["log", "-1", "--format=%cI%n%B", sha], root).split("\n");
+    const diff = git(["show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", sha], root);
+    return { sha, date, message: message.join("\n"), added: parseDiff(diff) };
+  });
+  return checkCommits({ commits, hostCount: gitHostCount(root), ignored: loadIgnore(root), index: linkIndex(root) });
+}
+
+/** The push check itself: links each added line to the agent session that wrote it, then applies the rules. */
+export function checkCommits({ commits, hostCount, ignored, index = new Map() }: Source): CheckResult {
   const knownSessions = new Set([...index.values()].flat().map((l) => l.session));
-  const items = commits.flatMap((commit) => {
-    const [date = "", ...message] = git(["log", "-1", "--format=%cI%n%B", commit], root).split("\n");
+  const items = commits.flatMap(({ sha: commit, date, message, added: lines }) => {
     // Trailers are per file, not per line, so they are only trusted when this machine has no line-level record of that session.
-    const trailers = trailerLinks(message.join("\n")).filter((t) => !knownSessions.has(t.session));
-    return parseDiff(git(["show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", commit], root)).map((added) => ({
-      commit,
-      added,
-      link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file),
-    }));
+    const trailers = trailerLinks(message).filter((t) => !knownSessions.has(t.session));
+    return lines.map((added) => ({ commit, added, link: lookup(index, added.text, date) ?? trailerFor(trailers, added.file) }));
   });
   const fresh = newHosts(
     items.map((i) => i.added),
-    root,
+    hostCount,
   );
   const fileOf = (i: { commit: string; added: AddedLine }) => `${i.commit}:${i.added.file}`;
   const agentItems = items.filter((i) => i.link);

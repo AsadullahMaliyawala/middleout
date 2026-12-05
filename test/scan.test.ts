@@ -22,11 +22,14 @@ describe("scanRepo", () => {
   });
 
   it("finds nothing hidden in Middleout's own code (editing tools can silently unescape characters)", () => {
-    expect(scanRepo("src")).toEqual([]);
-    expect(scanRepo("test")).toEqual([]);
+    for (const dir of ["src", "test", "app"]) expect(scanRepo(dir)).toEqual([]);
+    const sources = ["src", "app"].flatMap((dir) =>
+      readdirSync(dir, { withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => join(dir, f.name)),
+    );
     // biome-ignore lint/suspicious/noControlCharactersInRegex: looking for stray control characters is the point
-    const controls = readdirSync("src").filter((f) => /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(readFileSync(join("src", f), "utf8")));
-    expect(controls).toEqual([]);
+    expect(sources.filter((f) => /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });
 

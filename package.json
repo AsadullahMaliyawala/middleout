@@ -29,8 +29,10 @@
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "check": "tsc --noEmit && biome check src test",
-    "prepublishOnly": "npm run check && npm run build && npm test"
+    "check": "tsc --noEmit && biome check src test app",
+    "prepublishOnly": "npm run check && npm run build && npm test",
+    "app:setup": "npm run build && node app/dist/setup.js",
+    "app:start": "node app/dist/server.js"
   },
   "keywords": [
     "agents",
