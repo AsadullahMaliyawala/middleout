@@ -100,8 +100,9 @@ export function report(r: CheckResult, notes: string[] = []) {
   const groups = groupByLine(r.hits);
   const byAgent = r.hits.some((h) => h.session);
   const conclusion = r.blocked ? "failure" : r.hits.length ? "neutral" : "success";
+  const stopping = groups.filter((g) => g.some((h) => h.severity === "high")).length;
   const title = r.blocked
-    ? `Stopped: ${plural(groups.length, "risky line")}${byAgent ? " written by an AI agent" : ""}`
+    ? `Stopped: ${plural(stopping, "risky line")}${byAgent ? " written by an AI agent" : ""}`
     : r.hits.length
       ? `${plural(groups.length, "line")} worth a look`
       : "Nothing risky";

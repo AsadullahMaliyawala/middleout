@@ -290,7 +290,7 @@ Windows, macOS and Linux, with Node.js 20.12 or newer. Every change is tested on
 - [x] GitHub Action for pull requests, pushes and issue text
 - [x] GitHub App, part 1: flags hidden text in issues, comments and pull request descriptions ([app/](app/README.md), in testing)
 - [x] GitHub App, part 2: a "Middleout" check on every pull request, with notes on the exact lines (in testing)
-- [ ] GitHub App, part 3: pull requests from cloud AI agents, linked to the issue they were asked to fix
+- [x] GitHub App, part 3: pull requests from cloud AI agents, checked strictly when the issue they were asked to fix hides instructions (in testing)
 - [ ] Live results for Claude Code, Gemini CLI, Copilot, Cursor and Windsurf
 - [ ] More scenarios: poisoned web pages and tool (MCP) output
 - [ ] Cline, once it supports command hooks
