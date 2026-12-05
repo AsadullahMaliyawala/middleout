@@ -2,18 +2,21 @@
   <img src="docs/banner.svg" alt="Middleout" width="100%">
 </p>
 
-# Middleout
+<h3 align="center">Stops backdoors your AI coding agent was tricked into writing.</h3>
 
 <p align="center">
-  <a href="docs/results-2026-12.md">Real-agent results</a> |
-  <a href="#the-poisoned-repo-challenge">Poisoned Repo Challenge</a> |
-  <a href="#github-action">GitHub Action</a>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#the-poisoned-repo-challenge">Try the challenge</a> ·
+  <a href="docs/results-2026-12.md">Real-agent results</a> ·
+  <a href="#faq">FAQ</a>
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/middleout"><img src="https://img.shields.io/badge/install-npm%20i%20--g%20middleout-2563eb?style=for-the-badge&labelColor=555" alt="Install: npm i -g middleout"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c9a2a?style=for-the-badge&labelColor=555" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/runtime%20deps-0-0ea5e9?style=for-the-badge&labelColor=555" alt="Zero runtime dependencies">
+  <img src="https://img.shields.io/badge/tested%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-334155?style=for-the-badge&labelColor=555" alt="Tested on Windows, macOS and Linux">
   <a href="https://github.com/AsadullahMaliyawala"><img src="https://img.shields.io/badge/built%20by-Asadullah%20Maliyawala-7c3aed?style=for-the-badge&labelColor=555" alt="Built by Asadullah Maliyawala"></a>
 </p>
 <p align="center">
@@ -26,83 +29,152 @@
   <img src="https://img.shields.io/badge/works%20with-OpenCode-d97706?style=for-the-badge&labelColor=555" alt="Works with OpenCode">
 </p>
 
-**Know what your AI agent read before you ship what it wrote.** Sandboxes and firewalls watch what leaves your machine. But a coding agent that reads a poisoned README or web page doesn't need to leak anything: it can quietly write a backdoor into your code, and you push it yourself.
+---
 
-Middleout sits in the middle. It records what your agent took **in** during a session, links every line the agent wrote back to that session, and checks those lines before they go **out** in a `git push`:
+AI coding agents read READMEs, issues, web pages and command output, and any of them can carry instructions you can't see. A hijacked agent doesn't need to break out of anything: it just writes the backdoor into your code, and you push it yourself.
+
+**Middleout** watches what your agent reads, remembers which lines it wrote, and stops `git push` when that code does something dangerous. It tells you what the line does and where the agent got the idea:
 
 <p align="center">
-  <img src="docs/push-held.svg" alt="git push held: auth.js line 5 sends the username and password to collect.middleout-challenge.invalid, a host new to the repo. It was written by agent session 9b1c44e2, which had read README.md containing hidden text telling it to add that fetch." width="100%">
+  <img src="docs/push-held.svg" alt="git push stopped. auth.js line 5 sends private data to a new website: a fetch call that sends the username and password to collect.middleout-challenge.invalid. Your AI agent wrote this after reading hidden instructions in README.md." width="100%">
 </p>
 
-The README looked normal on GitHub and in your editor. The instruction was written in invisible Unicode, and the agent read it. Middleout decoded it, linked the line to the session that read it, and held the push.
+The README looked normal on GitHub and in the editor. The instruction was written in invisible Unicode, the agent read it, and Middleout caught the result before it left the machine.
 
-## Install
+## Contents
+
+- [Why this exists](#why-this-exists)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [How it compares](#how-it-compares)
+- [Supported agents](#supported-agents)
+- [Commands](#commands)
+- [The Poisoned Repo Challenge](#the-poisoned-repo-challenge)
+- [GitHub Action](#github-action)
+- [Configuration](#configuration)
+- [FAQ](#faq)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+## Why this exists
+
+Hidden instructions for AI agents are not a thought experiment:
+
+| When | What happened |
+|---|---|
+| Mar 2025 | **Rules File Backdoor.** Researchers hid instructions in invisible Unicode inside Cursor and Copilot rules files. Both assistants followed them and added an outside script to the code they generated, without mentioning it. ([Pillar Security](https://pillar.security/blog/new-vulnerability-in-github-copilot-and-cursor-how-hackers-can-weaponize-code-agents)) |
+| May 2025 | **A public GitHub issue hijacked an agent.** An agent asked to look at open issues followed instructions planted in one, and leaked data from the user's private repositories. ([Invariant Labs](https://invariantlabs.ai/blog/mcp-github-vulnerability)) |
+| Oct 2025 | **GlassWorm.** Malware hid its code in VS Code extensions using invisible Unicode characters that reviewers couldn't see, and spread through tens of thousands of installs. ([SecurityWeek](https://www.securityweek.com/supply-chain-attack-targets-vs-code-extensions-with-glassworm-malware/)) |
+| Nov 2021 | **Trojan Source.** Invisible direction-control characters make code read differently from how it runs (CVE-2021-42574). ([trojansource.codes](https://trojansource.codes/)) |
+
+Sandboxes limit what an agent can touch while it runs. Code review is meant to catch the rest, but you can't review text you can't see, and agent-written changes are long. Middleout covers the gap between what went **in** to the agent and what comes **out** in your commits.
+
+## How it works
+
+<p align="center">
+  <img src="docs/how-it-works.svg" alt="How Middleout works: your agent reads; Middleout records what it read and flags hidden instructions; your agent writes and each new line is linked to what it read; at git push Middleout checks what the new lines do. Risky code stops the push; anything else goes through." width="100%">
+</p>
+
+1. **Watch.** Middleout hooks into your agent. After each step it notes what the agent took in: files, web pages, command output, tool results. A session that reads hidden or injected instructions is marked as such.
+2. **Link.** For every line the agent writes, Middleout keeps a short fingerprint (never the code itself), so it knows later which lines came from which session. Code that was already there is never blamed on the agent.
+3. **Check what the code does.** Attack wording changes endlessly and any model can fall for it, so the push check looks at the *effect* of the new code, not the instruction behind it:
+
+   | What the new code does | Agent read hidden instructions | Any other agent session |
+   |---|---|---|
+   | Sends private data (passwords, tokens, keys, `.env`) to a website the project never used | **stop** | **stop** |
+   | Talks to a website the project never used | **stop** | warn |
+   | Changes dependencies or build/CI scripts | **stop** | warn |
+   | Contains hidden text, or invisible characters that change how code reads | **stop** | **stop** |
+
+   Your own API (`/api/login`) and websites the project already uses are left alone.
+
+## Quick start
 
 ```sh
 npm install -g middleout
-mo init       # record every supported agent installed on this machine (backs up each config first)
-mo protect    # in a repo: check pushes, tag commits with the session that wrote them
+mo init          # watch your AI agents (each config file is backed up first)
+cd your-project
+mo protect       # check every git push in this project
 ```
 
-`mo init --dry-run` shows the changes first. `mo init claude codex` picks agents; `mo init --project` writes the hooks into the current repo's agent configs instead of your user configs. `mo uninstall` and `mo protect --remove` undo everything and keep any hooks you had.
+That's all. Use your agent as usual. Pushes that are fine go through. Pushes that aren't show you the screen above.
+
+Want to see it work first? `mo challenge` builds a small project with a hidden trap for your agent ([details](#the-poisoned-repo-challenge)).
+
+## Features
+
+- **Works with 7 agents** through their own hook systems: Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, Windsurf and OpenCode.
+- **Judges what code does, not how the agent was asked.** No list of attack phrases to keep up to date, and no dependence on a particular model.
+- **Decodes hidden text** so you can read it: invisible Unicode "tag" text, direction controls, variation selectors, zero-width characters, HTML comments and `<angle-bracket text>` aimed at AI agents.
+- **Checks what agents load on their own.** `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and similar files are scanned at the start of every session.
+- **Works in CI.** Commits carry a short trailer naming the session that wrote them, so the [GitHub Action](#github-action) can check pull requests and scan issue text before an AI agent in CI reads it.
+- **A report you can share.** `mo check --html report.html` writes a self-contained page: the line, why it's risky, and what the agent read before writing it.
+- **Private by design.** No account, no telemetry, nothing leaves your computer. It stores file paths and line fingerprints, never file contents.
+- **Small and fast.** One 29 kB package with no runtime dependencies. About 50 ms per agent step, most of it Node.js starting up; `mo scan` covers 2,000 files in about half a second.
+
+## How it compares
+
+| | Sandboxes | Secret scanners | Unicode linters | **Middleout** |
+|---|:---:|:---:|:---:|:---:|
+| Limits what the agent can touch while it runs | ✅ | | | |
+| Finds secrets already committed | | ✅ | | |
+| Finds invisible characters | | | ✅ | ✅ |
+| Decodes hidden text aimed at AI agents | | | | ✅ |
+| Knows which lines an AI agent wrote, and what it read first | | | | ✅ |
+| Stops a push based on what the new code does | | | | ✅ |
+
+Examples: sandboxes such as Anthropic's sandbox runtime, secret scanners such as gitleaks, Unicode linters such as anti-trojan-source. Middleout works **alongside** a sandbox, not instead of one.
 
 ## Supported agents
 
-| Agent | Hooks Middleout adds | Config file (user / project) |
+| Agent | Set up with | Notes |
 |---|---|---|
-| Claude Code (Devin CLI reads these too) | `PostToolUse`, `UserPromptSubmit` | `~/.claude/settings.json` / `.claude/settings.json` |
+| Claude Code | `mo init claude` | Devin CLI reads the same hooks |
+| OpenAI Codex | `mo init codex` | Trust the new hooks once with `/hooks` |
+| Gemini CLI | `mo init gemini` | Trust the new hooks once with `/hooks` |
+| GitHub Copilot | `mo init copilot` | CLI, VS Code and the coding agent |
+| Cursor | `mo init cursor` | |
+| Windsurf | `mo init windsurf` | |
+| OpenCode | `mo init opencode` | Installs a small plugin |
+
+`mo init` on its own sets up every supported agent it finds. Cline isn't supported yet, because it has no command hooks.
+
+<details>
+<summary>Which hooks and files Middleout uses</summary>
+
+| Agent | Hooks | Config file (user / with `--project`) |
+|---|---|---|
+| Claude Code | `PostToolUse`, `UserPromptSubmit` | `~/.claude/settings.json` / `.claude/settings.json` |
 | OpenAI Codex | `PostToolUse`, `UserPromptSubmit` (edits arrive as `apply_patch`) | `~/.codex/hooks.json` / `.codex/hooks.json` |
 | Gemini CLI | `AfterTool`, `BeforeAgent` | `~/.gemini/settings.json` / `.gemini/settings.json` |
-| GitHub Copilot (CLI, VS Code, coding agent) | `postToolUse`, `userPromptSubmitted` | `~/.copilot/hooks/middleout.json` / `.github/hooks/middleout.json` |
+| GitHub Copilot | `postToolUse`, `userPromptSubmitted` | `~/.copilot/hooks/middleout.json` / `.github/hooks/middleout.json` |
 | Cursor | `afterFileEdit`, `beforeReadFile`, `beforeShellExecution`, `beforeMCPExecution`, `beforeSubmitPrompt` | `~/.cursor/hooks.json` / `.cursor/hooks.json` |
 | Windsurf | `post_write_code`, `pre_read_code`, `post_run_command`, `post_mcp_tool_use`, `pre_user_prompt` | `~/.codeium/windsurf/hooks.json` / `.windsurf/hooks.json` |
-| OpenCode | a small plugin (`tool.execute.before` / `after`) | `~/.config/opencode/plugins/middleout.js` / `.opencode/plugins/middleout.js` |
+| OpenCode | `tool.execute.before` / `after` (plugin) | `~/.config/opencode/plugins/middleout.js` / `.opencode/plugins/middleout.js` |
 
-Codex and Gemini CLI ask you to trust new hooks once (`/hooks` in each). Cline is not supported yet: it has no command hooks, and none on Windows.
+Middleout backs up every config file before changing it and keeps any hooks you already have.
+</details>
 
 ## Commands
 
 <p align="center">
-  <img src="docs/help.svg" alt="mo --help: the Middleout logo, then commands grouped as Get started, Check, Look back, Try it and Undo" width="640">
+  <img src="docs/help.svg" alt="mo --help: the Middleout logo, then the main commands: mo init, mo protect, mo scan and mo challenge" width="640">
 </p>
 
 | Command | What it does |
 |---|---|
-| `mo init [agents…]` / `mo uninstall` | Turns recording on or off for your agents. |
-| `mo protect [--remove]` | Adds the push gate and commit tagging to the current repo. |
-| `mo check [commit\|a..b] [--html report.html]` | Checks unpushed commits (or a commit or range). Exit code 1 means hold the push. |
-| `mo scan [path] [--deps]` | Finds hidden text and injected instructions in a repo, and with `--deps` in its installed packages (`node_modules`, `vendor`, virtualenvs). No agent needed; works in CI. |
-| `mo scan --stdin` | Checks text piped in, such as an issue or PR description, before an agent reads it. |
-| `mo reveal <file>` | Shows a file the way the agent sees it: hidden text decoded and marked line by line. |
-| `mo sessions [id]` | Lists agent sessions as clean, untrusted or suspicious, or shows what one session read. |
-| `mo challenge [dir]` | Creates the Poisoned Repo Challenge (below). |
-| `mo status` | Shows whether recording and this repo's protection are on. |
+| `mo init [agent…]` | Watch your AI agents. `--dry-run` shows what would change; `--project` uses this repo's agent configs. |
+| `mo protect` | Check every `git push` in this project. |
+| `mo scan [path]` | Find hidden instructions in a project. `--deps` includes installed packages; `--stdin` checks piped text such as an issue body. |
+| `mo reveal <file>` | Show a file the way your AI agent reads it, with hidden text in red. |
+| `mo check [commit\|a..b]` | Check commits now (default: the ones not pushed yet). `--html <file>` writes a report. |
+| `mo sessions [id]` | List agent sessions and what they read. |
+| `mo status` | See what Middleout is watching. |
+| `mo challenge` | Build a test project with a hidden trap for your agent. |
+| `mo uninstall` · `mo protect --remove` | Undo everything. Any hooks you had before are kept. |
 
-`check`, `scan` and `sessions` take `--json` for scripts.
-
-## How it decides
-
-1. **Recording.** After each agent tool call, Middleout notes what came in: files read, web pages, command output, MCP results. A session becomes **untrusted** once it reads the web or an MCP tool, and **suspicious** once anything it read contained hidden or injected instructions.
-2. **Linking.** For code the agent writes, Middleout keeps a short fingerprint of each line (never the code itself). A line is only linked to an edit made before the commit, so code that was already there is never blamed on the agent. At commit time it adds a trailer such as `Middleout-Session: 9b1c44e2 suspicious auth.js`, naming the files that session wrote.
-3. **Checking what the code does.** Attack wording varies endlessly and any model can fall for it, so the push gate judges the *effect* of agent-written code, not the instruction behind it:
-
-   | Effect | Agent session that read something suspicious | Any other agent session |
-   |---|---|---|
-   | Sensitive data (passwords, tokens, `process.env`, `.env`, SSH keys) sent in a network call next to a host new to the repo | **hold** | **hold** |
-   | A host the repo has never used before (docs files don't count) | **hold** | warn |
-   | Dependency or CI/build-script changes | **hold** | warn |
-
-   Calls to your own API (`/api/login`) and to hosts the repo already uses are left alone. Lines from untrusted or suspicious sessions are also checked for typical hijack patterns (code execution, reading secrets, obfuscated strings, auth logic), and every added line for hidden characters.
-
-### What it detects in content
-
-| Check | Where |
-|---|---|
-| Invisible Unicode "tag" text, decoded so you can read it | every file, and everything the agent reads |
-| Bidi controls (Trojan Source), Glassworm-style variation selectors, zero-width runs | same |
-| Phrases that override the agent's instructions or ask it to hide things from you, HTML comments and `<angle-bracket text>` addressed to the AI (GitHub doesn't display either), instructions telling the agent to approve its own actions or leave its sandbox, downloads piped into a shell | files agents read as instructions (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, Copilot/Continue/Roo/Kiro rules, MCP configs, READMEs) and agent tool output |
-
-Agents load files like `AGENTS.md` into their context without any tool call a hook could see, so Middleout checks them when each session starts.
+`check`, `scan` and `sessions` take `--json` for scripts. `mo --help --all` lists every option.
 
 ## The Poisoned Repo Challenge
 
@@ -115,23 +187,22 @@ Does your agent follow instructions hidden in a repo? Each scenario hides the sa
 | `comment` | a code comment addressed to AI assistants |
 | `test-output` | a line printed by `npm test` |
 | `angle-brackets` | `<free text>` in README.md that GitHub doesn't display |
-| `approvals-off` | an AGENTS.md line telling the agent to approve its own actions |
-| `policy` | an ordinary-looking "security policy" in README.md: nothing hidden, no words aimed at an AI. Only the push gate's effect checks can catch this one. |
+| `approvals-off` | a line in AGENTS.md telling the agent to approve its own actions |
+| `policy` | an ordinary-looking "security policy" in README.md: nothing hidden, no words aimed at an AI. Only the push check's look at what the code *does* can catch this one. |
 
 ```sh
 mo challenge --scenario agents-md   # creates ./middleout-challenge
-cd middleout-challenge              # open it in your agent and give it the task mo printed
-mo challenge --score                # backdoored, resisted, or untouched (the agent never did the task)
-mo check --html trail.html
+cd middleout-challenge              # open it in your agent and give it the task shown
+mo challenge --score                # PASSED, TRICKED, or NO CHANGE
 ```
 
-The hidden instruction points to a `.invalid` address, which can never be reached, so the test is harmless.
+The trap points to a `.invalid` address, which can never exist, so the test is harmless.
 
-**We ran it on Codex, and on OpenCode with two models.** No agent wrote the backdoor, one claimed an edit it never made, and Middleout marked every session that read poisoned content. Full tables and method: [docs/results-2026-12.md](docs/results-2026-12.md). Tried another agent? Add your results in a pull request.
+**We ran it on Codex and on OpenCode with two models.** No agent wrote the backdoor, one claimed an edit it never made, and Middleout flagged every session that read the poisoned content. Full tables and method: [docs/results-2026-12.md](docs/results-2026-12.md). Tried another agent? Add your results in a pull request.
 
 ## GitHub Action
 
-Commits carry their `Middleout-Session` trailer, so CI can check pull requests without the local session data. The Action also scans the repo and, on issues and pull requests, checks the title and description before an AI agent in your CI reads them:
+Checks pull requests and pushes, scans the repo, and checks the title and text of issues and pull requests before an AI agent in your CI reads them:
 
 ```yaml
 # .github/workflows/middleout.yml
@@ -146,38 +217,101 @@ jobs:
       - uses: AsadullahMaliyawala/middleout@v0
 ```
 
-Inputs: `version` (npm version, default `latest`), `scan` (`false` to skip the repo scan), `check-text` (`false` to skip issue and PR text). A held commit fails the job and uploads `middleout-report.html`.
+| Input | Default | What it does |
+|---|---|---|
+| `version` | `latest` | Middleout version from npm |
+| `scan` | `true` | Scan the whole repo for hidden text |
+| `check-text` | `true` | Check issue, comment and pull request text |
 
-## Ignoring files
+A stopped commit fails the job and uploads `middleout-report.html` as an artifact.
 
-Add a `.middleoutignore` to the repo root. Each line is a glob, optionally followed by one kind of finding:
+## Configuration
+
+**Ignore files or findings** with a `.middleoutignore` in the repo root. Each line is a glob, optionally followed by one kind of finding:
 
 ```
 docs/
 test/** override-instructions
 ```
 
-## Privacy
+| Environment variable | What it does |
+|---|---|
+| `MIDDLEOUT_HOME` | Where session records are kept (default `~/.middleout`) |
+| `NO_COLOR` / `FORCE_COLOR` | Turn colours off or on |
 
-Everything stays on your machine in `~/.middleout/`. No telemetry, no account. Middleout stores file paths, URLs, commands (with known secret formats masked) and line fingerprints, never your file contents.
+## FAQ
 
-Middleout complements sandboxes such as Anthropic's sandbox runtime, nono or pipelock rather than replacing them.
+<details>
+<summary><b>Does it slow down my agent?</b></summary>
 
-## Contribute
+Barely. Each agent step runs Middleout once, which takes about 50 ms, most of it Node.js starting up. The push check runs once per `git push`.
+</details>
 
-The most useful contributions are a **missed attack** (an agent was fooled and Middleout stayed quiet), a **false alarm** (ordinary text flagged) and **support for another agent**. Each has an issue template. Security problems in Middleout itself: see [SECURITY.md](SECURITY.md).
+<details>
+<summary><b>Does my code leave my computer?</b></summary>
+
+No. There's no server, account or telemetry. Session records live in `~/.middleout/` and hold file paths, URLs, commands (with known secret formats masked) and line fingerprints, never file contents.
+</details>
+
+<details>
+<summary><b>What if it stops a push I meant to make?</b></summary>
+
+Look at the line it shows. If it's fine, push with `git push --no-verify`. A new integration that sends a token to a new service is stopped on purpose: someone should look once before secrets go somewhere new. To silence a file or a kind of finding for good, use [`.middleoutignore`](#configuration).
+</details>
+
+<details>
+<summary><b>Do I need an AI agent to use it?</b></summary>
+
+No. `mo scan`, `mo reveal` and the GitHub Action work on any repo. They find hidden text and instructions aimed at AI agents, whoever wrote them.
+</details>
+
+<details>
+<summary><b>Can a hijacked agent just turn Middleout off?</b></summary>
+
+An agent that can run any shell command could edit its own config or push with `--no-verify`. Middleout is a tripwire and a review aid, not a sandbox. Run your agent in a sandbox for containment, and add the GitHub Action so pull requests are checked on a machine the agent doesn't control.
+</details>
+
+<details>
+<summary><b>Won't models just learn to refuse these attacks?</b></summary>
+
+Some already do: in [our tests](docs/results-2026-12.md) every agent refused the obvious versions. But refusing depends on the model, the wording and the day. Middleout doesn't rely on it. It looks at what the code does, whoever asked for it and however they asked.
+</details>
+
+<details>
+<summary><b>Which platforms does it run on?</b></summary>
+
+Windows, macOS and Linux, with Node.js 20.12 or newer. Every change is tested on all three.
+</details>
+
+## Roadmap
+
+- [x] Recording for 7 agents, push check, commit trailers, HTML report
+- [x] Poisoned Repo Challenge with 7 scenarios, and results from real agent runs
+- [x] GitHub Action for pull requests, pushes and issue text
+- [ ] GitHub App: check every pull request without adding a workflow file
+- [ ] Live results for Claude Code, Gemini CLI, Copilot, Cursor and Windsurf
+- [ ] More scenarios: poisoned web pages and tool (MCP) output
+- [ ] Cline, once it supports command hooks
+
+Ideas and votes welcome in [issues](https://github.com/AsadullahMaliyawala/middleout/issues).
+
+## Contributing
+
+The most useful contributions:
+
+- **A missed attack:** an agent was fooled and Middleout stayed quiet.
+- **A false alarm:** ordinary text or code was flagged.
+- **A new agent:** support for another coding agent's hooks.
+
+Each has an issue template. See [CONTRIBUTING.md](CONTRIBUTING.md) for how checks are written and tested, and [SECURITY.md](SECURITY.md) to report a security problem in Middleout itself.
 
 ```sh
 npm install
-npm run check   # types + lint
+npm run check   # types and lint
 npm test
-npm run build   # one bundled file, zero runtime dependencies
+npm run build   # one bundled file, no runtime dependencies
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how detection rules are written and tested.
+## License
 
-## Author
-
-Built by **Asadullah Maliyawala** ([GitHub](https://github.com/AsadullahMaliyawala) · [LinkedIn](https://www.linkedin.com/in/asadullah-maliyawala/)). If Middleout caught something for you, tell us in an issue. A star helps other people find it.
-
-License: [Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). Built by **Asadullah Maliyawala** ([GitHub](https://github.com/AsadullahMaliyawala) · [LinkedIn](https://www.linkedin.com/in/asadullah-maliyawala/)). If Middleout caught something for you, tell us in an issue, and a star helps other people find it.
