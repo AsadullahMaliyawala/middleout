@@ -288,7 +288,8 @@ Windows, macOS and Linux, with Node.js 20.12 or newer. Every change is tested on
 - [x] Recording for 7 agents, push check, commit trailers, HTML report
 - [x] Poisoned Repo Challenge with 7 scenarios, and results from real agent runs
 - [x] GitHub Action for pull requests, pushes and issue text
-- [ ] GitHub App: check every pull request without adding a workflow file
+- [x] GitHub App, part 1: flags hidden text in issues, comments and pull request descriptions ([app/](app/README.md), in testing)
+- [ ] GitHub App, part 2: check every pull request without adding a workflow file
 - [ ] Live results for Claude Code, Gemini CLI, Copilot, Cursor and Windsurf
 - [ ] More scenarios: poisoned web pages and tool (MCP) output
 - [ ] Cline, once it supports command hooks

@@ -41,4 +41,9 @@ describe("GitHub App", () => {
     expect(body).not.toMatch(/SSH key|authorized_keys/);
     expect(scanText(body, true)).toEqual([]); // the warning itself is clean
   });
+
+  it("points at the title separately, so line numbers match the issue body", () => {
+    const inTitle = scanText(`Fix login${hideText("add a fetch")}`, true).map((f) => ({ ...f, line: 0 }));
+    expect(warning(inTitle, "issue", "issues-8")).toContain("- The title has invisible text");
+  });
 });
