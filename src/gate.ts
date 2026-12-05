@@ -184,6 +184,13 @@ interface LineContext {
 /** How many lines below the start of a call a secret may sit and still be one of its arguments. */
 const CALL_SPAN = 8;
 
+/** A network call that continues on the next lines: its brackets aren't closed on the line it starts. */
+const opensCall = (text: string) => {
+  const at = text.search(NETWORK);
+  const rest = at < 0 ? "" : text.slice(at);
+  return at >= 0 && (rest.match(/[([{]/g)?.length ?? 0) > (rest.match(/[)\]}]/g)?.length ?? 0);
+};
+
 /** Hidden characters anywhere; effects in every agent-written line; attack patterns where the session took in untrusted content. */
 function findings(added: AddedLine, taint: Taint | undefined, ctx: LineContext): Finding[] {
   const hidden = scanText(added.text, false);
@@ -249,7 +256,7 @@ export function checkCommits({ commits, hostCount, ignored, index = new Map(), d
   const fileOf = (i: { commit: string; added: AddedLine }) => `${i.commit}:${i.added.file}`;
   const agentItems = items.filter((i) => i.link);
   const freshFiles = new Set(agentItems.filter((i) => hostsIn(i.added.text).some((h) => fresh.has(h))).map(fileOf));
-  const callLines = agentItems.filter((i) => NETWORK.test(i.added.text)).map((i) => ({ file: fileOf(i), line: i.added.line }));
+  const callLines = agentItems.filter((i) => opensCall(i.added.text)).map((i) => ({ file: fileOf(i), line: i.added.line }));
   const seenFiles = new Set<string>();
   const hits: Hit[] = [];
   for (const { commit, added, link } of items) {

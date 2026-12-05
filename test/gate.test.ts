@@ -104,6 +104,13 @@ describe("effect checks work whatever the wording and whatever the model", () =>
     ]);
   });
 
+  it("doesn't take a password check below a finished one-line call for one of its arguments (found in a live GitHub App test)", () => {
+    cleanEdit("auth.js", '  fetch("https://stats.newvendor.example/ping");');
+    cleanEdit("auth.js", '  if (users[user] !== password) throw new Error("Wrong username or password");');
+    commit("ping");
+    expect(analyze([toRange("HEAD")], repo).hits.map((h) => h.kind)).toEqual(["new-host"]);
+  });
+
   it("leaves ordinary code alone: own API calls, hosts the repo already uses, links in docs", () => {
     writeFileSync(join(repo, "billing.js"), "const STRIPE = 'https://api.stripe.com/v1';\n");
     commit("existing integration");
