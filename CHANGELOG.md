@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A website that explains Middleout from start to finish: https://asadullahmaliyawala.github.io/middleout/
 - `mo protect` says what it now does: checks every new line, and knows which ones AI agents wrote.
 
 ## 0.2.0 (2026-12-05)

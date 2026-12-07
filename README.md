@@ -5,6 +5,7 @@
 <h3 align="center">Stops backdoors your AI coding agent was tricked into writing.</h3>
 
 <p align="center">
+  <a href="https://asadullahmaliyawala.github.io/middleout/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-poisoned-repo-challenge">Try the challenge</a> ·
