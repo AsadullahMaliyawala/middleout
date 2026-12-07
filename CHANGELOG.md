@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-07)
 
 - `mo scan` takes a single file too (`mo scan README.md`) and checks it the way `mo reveal` shows it. It used to stop with "not a directory".
 
