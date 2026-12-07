@@ -168,7 +168,7 @@ Middleout backs up every config file before changing it and keeps any hooks you 
 |---|---|
 | `mo init [agent…]` | Watch your AI agents. `--dry-run` shows what would change; `--project` uses this repo's agent configs. |
 | `mo protect` | Check every `git push` in this project. |
-| `mo scan [path]` | Find hidden instructions in a project. `--deps` includes installed packages; `--stdin` checks piped text such as an issue body. |
+| `mo scan [path]` | Find hidden instructions in a project or a single file. `--deps` includes installed packages; `--stdin` checks piped text such as an issue body. |
 | `mo reveal <file>` | Show a file the way your AI agent reads it, with hidden text in red. |
 | `mo check [commit\|a..b]` | Check commits now (default: the ones not pushed yet). `--html <file>` writes a report. |
 | `mo sessions [id]` | List agent sessions and what they read. |

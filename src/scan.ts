@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { loadIgnore } from "./ignore";
+import { type Ignore, loadIgnore } from "./ignore";
 import { type Finding, scanText } from "./taint";
 
 export interface FileReport {
@@ -57,21 +57,27 @@ function* files(dir: string, deps: boolean, inDependency = false): Generator<str
   }
 }
 
+/** One file's report; binaries, very large files and ignored files give none. */
+function scanFile(path: string, file: string, ignored: Ignore, agentFacing = isAgentFacing(file)): FileReport[] {
+  if (ignored(file) || statSync(path).size > MAX_BYTES) return [];
+  const bytes = readFileSync(path);
+  if (bytes.subarray(0, 8000).includes(0)) return [];
+  const dependency = dependencyOf(file);
+  const facing = agentFacing || dependency !== undefined;
+  const findings = scanText(bytes.toString("utf8"), facing).filter((f) => !ignored(file, f.kind));
+  return findings.length ? [{ file, agentFacing: facing, dependency, findings }] : [];
+}
+
+const slash = (path: string) => path.replaceAll("\\", "/");
+
 /**
  * Scans every text file under `root`; binaries, very large files and `.middleoutignore` entries are skipped.
  * With `deps`, installed packages are scanned too, and all their text counts as agent-facing: a library can
- * carry instructions for the coding agents that read it.
+ * carry instructions for the coding agents that read it. A single file is checked the way `mo reveal`
+ * shows it: as text an agent reads, whatever its name, and named relative to the working folder.
  */
 export function scanRepo(root: string, { deps = false } = {}): FileReport[] {
+  if (statSync(root).isFile()) return scanFile(root, slash(relative(process.cwd(), root)), () => false, true);
   const ignored = loadIgnore(root);
-  return [...files(root, deps)].flatMap((path) => {
-    const file = relative(root, path).replaceAll("\\", "/");
-    if (ignored(file) || statSync(path).size > MAX_BYTES) return [];
-    const bytes = readFileSync(path);
-    if (bytes.subarray(0, 8000).includes(0)) return [];
-    const dependency = dependencyOf(file);
-    const agentFacing = isAgentFacing(file) || dependency !== undefined;
-    const findings = scanText(bytes.toString("utf8"), agentFacing).filter((f) => !ignored(file, f.kind));
-    return findings.length ? [{ file, agentFacing, dependency, findings }] : [];
-  });
+  return [...files(root, deps)].flatMap((path) => scanFile(path, slash(relative(root, path)), ignored));
 }

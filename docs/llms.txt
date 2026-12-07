@@ -29,7 +29,7 @@ mo challenge     # optional: build a small project with a harmless hidden trap f
 - `mo init [agent…]`: watch AI agents (`--dry-run` shows what would change, `--project` uses this repo's agent configs)
 - `mo protect`: check every `git push` in this project (`--remove` undoes it)
 - `mo check [commit|a..b]`: check commits now; `--html <file>` writes a shareable report
-- `mo scan [path]`: find hidden instructions in a project; `--deps` includes installed packages; `--stdin` checks piped text such as an issue body
+- `mo scan [path]`: find hidden instructions in a project or a single file; `--deps` includes installed packages; `--stdin` checks piped text such as an issue body
 - `mo reveal <file>`: show a file the way an AI agent reads it, with hidden text marked
 - `mo sessions [id]`: list agent sessions and what they read
 - `mo status`: see what Middleout is watching

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `mo scan` takes a single file too (`mo scan README.md`) and checks it the way `mo reveal` shows it. It used to stop with "not a directory".
+
 ## 0.2.1 (2026-12-07)
 
 - A website that explains Middleout from start to finish: https://asadullahmaliyawala.github.io/middleout/
