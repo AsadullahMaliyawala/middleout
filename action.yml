@@ -1,4 +1,4 @@
-name: Middleout
+name: Middleout Check
 description: Catch backdoors that AI coding agents write after reading hidden or injected instructions, and the instructions themselves.
 branding:
   icon: shield

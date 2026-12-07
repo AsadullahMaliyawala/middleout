@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-07)
 
 - A website that explains Middleout from start to finish: https://asadullahmaliyawala.github.io/middleout/
 - An [`llms.txt`](https://asadullahmaliyawala.github.io/middleout/llms.txt) on the website, so AI assistants and agents can read what Middleout does and how to set it up.
 - `mo protect` says what it now does: checks every new line, and knows which ones AI agents wrote.
+- The GitHub Action is now called **Middleout Check**, so it can be listed on the GitHub Marketplace. Workflows keep using `AsadullahMaliyawala/middleout@v0`; nothing changes for them.
 
 ## 0.2.0 (2026-12-05)
 
