@@ -1,0 +1,69 @@
+# Middleout
+
+> Middleout is a free, open-source command-line tool that stops backdoors an AI coding agent was tricked into writing. It records what coding agents read through their own hooks, flags hidden or injected instructions, links every line the agent writes to what it read, and checks every `git push` by what the new code does. npm package `@middleout/cli`, commands `mo` and `middleout`. Apache-2.0, runs locally, no account, no telemetry, zero runtime dependencies.
+
+AI coding agents read READMEs, GitHub issues, web pages, MCP tool results and command output. Any of these can carry instructions people can't see: invisible Unicode "tag" text, bidirectional control characters (Trojan Source, CVE-2021-42574), zero-width characters, HTML comments, or `<angle-bracket text>` that GitHub doesn't display. An agent that follows such an instruction doesn't need to escape a sandbox; it writes the backdoor into the code, and the developer pushes it.
+
+Middleout covers that gap:
+
+- **Watch:** after each agent step it records what the agent took in (files, web pages, command output, tool results) and marks a session that read hidden or injected instructions. `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and similar files are checked at session start.
+- **Link:** it keeps a short fingerprint of every line the agent writes (never the code itself), so it knows later which lines came from which session.
+- **Check:** at `git push` it looks at what each new line does, whoever wrote it. It stops code that sends private data (passwords, tokens, keys, `.env`) to a website the project never used, and hidden text or invisible characters. New websites, dependency changes and build/CI changes stop the push when the agent read hidden instructions, and give a warning otherwise.
+
+It helps with: prompt injection against coding agents, hidden instructions in repositories, issues, pull requests and agent instruction files, poisoned MCP tool output, invisible Unicode in source code, and checking which lines in a commit an AI agent wrote and what it read first. It works alongside a sandbox, not instead of one.
+
+Supported agents: Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot (CLI, VS Code and the coding agent), Cursor, Windsurf and OpenCode. Platforms: Windows, macOS and Linux with Node.js 20.12 or newer.
+
+## Quick start
+
+```sh
+npm install -g @middleout/cli
+mo init          # add Middleout's hooks to every supported agent found (config files are backed up first)
+cd your-project
+mo protect       # check every git push in this project
+mo challenge     # optional: build a small project with a harmless hidden trap for your agent
+```
+
+## Commands
+
+- `mo init [agent…]`: watch AI agents (`--dry-run` shows what would change, `--project` uses this repo's agent configs)
+- `mo protect`: check every `git push` in this project (`--remove` undoes it)
+- `mo check [commit|a..b]`: check commits now; `--html <file>` writes a shareable report
+- `mo scan [path]`: find hidden instructions in a project; `--deps` includes installed packages; `--stdin` checks piped text such as an issue body
+- `mo reveal <file>`: show a file the way an AI agent reads it, with hidden text marked
+- `mo sessions [id]`: list agent sessions and what they read
+- `mo status`: see what Middleout is watching
+- `mo challenge [--scenario <name>] [--score]`: the Poisoned Repo Challenge
+- `mo uninstall`: stop watching; any hooks that existed before are kept
+
+`check`, `scan` and `sessions` take `--json`. A `.middleoutignore` file in the repo root silences files or kinds of findings.
+
+## GitHub Action
+
+Checks pull requests and pushes, scans the repo, and checks issue and comment text before an AI agent in CI reads it. No server needed:
+
+```yaml
+on: [push, pull_request, issues, issue_comment]
+permissions: { contents: read }
+jobs:
+  middleout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: AsadullahMaliyawala/middleout@v0
+```
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/README.md): full documentation, hooks used per agent, configuration and FAQ
+- [Real-agent results](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/docs/results-2026-12.md): Codex and OpenCode against the seven challenge scenarios, December 2026
+- [Website](https://asadullahmaliyawala.github.io/middleout/): overview with an interactive example
+- [Changelog](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/CHANGELOG.md)
+
+## Optional
+
+- [Source code](https://github.com/AsadullahMaliyawala/middleout)
+- [npm package](https://www.npmjs.com/package/@middleout/cli)
+- [GitHub App you run yourself](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/app/README.md): line notes on pull requests and labels for issues that hide text
+- [Contributing](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/CONTRIBUTING.md) and [security policy](https://raw.githubusercontent.com/AsadullahMaliyawala/middleout/main/SECURITY.md)
