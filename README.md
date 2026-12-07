@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@middleout/cli"><img src="https://img.shields.io/badge/install-npm%20i%20--g%20%40middleout%2Fcli-2563eb?style=for-the-badge&labelColor=555" alt="Install: npm i -g @middleout/cli"></a>
+  <a href="https://github.com/marketplace/actions/middleout-check"><img src="https://img.shields.io/badge/GitHub%20Marketplace-Middleout%20Check-2563eb?style=for-the-badge&logo=github&labelColor=555" alt="GitHub Marketplace: Middleout Check"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4c9a2a?style=for-the-badge&labelColor=555" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/runtime%20deps-0-0ea5e9?style=for-the-badge&labelColor=555" alt="Zero runtime dependencies">
   <img src="https://img.shields.io/badge/tested%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-334155?style=for-the-badge&labelColor=555" alt="Tested on Windows, macOS and Linux">
@@ -203,7 +204,7 @@ The trap points to a `.invalid` address, which can never exist, so the test is h
 
 ## GitHub Action
 
-Checks pull requests and pushes, scans the repo, and checks the title and text of issues and pull requests before an AI agent in your CI reads them:
+Listed on the GitHub Marketplace as **[Middleout Check](https://github.com/marketplace/actions/middleout-check)**. It runs on GitHub's own machines, so there's no server to host. It checks pull requests and pushes, scans the repo, and checks the title and text of issues and pull requests before an AI agent in your CI reads them:
 
 ```yaml
 # .github/workflows/middleout.yml
