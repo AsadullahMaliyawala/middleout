@@ -285,7 +285,9 @@ function check(target: string | undefined, opts: { prePush: boolean; html?: stri
 function protect(remove: boolean): number {
   protectRepo(repoRoot(), remove);
   return out(
-    remove ? `${TICK} git push no longer checks this project.` : `${TICK} Protected. git push now checks every new line, and knows which ones your AI agents wrote.`,
+    remove
+      ? `${TICK} git push no longer checks this project.`
+      : `${TICK} Protected. git push now checks every new line, and knows which ones your AI agents wrote.`,
   );
 }
 
