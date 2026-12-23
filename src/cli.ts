@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
@@ -22,6 +23,7 @@ import {
 } from "./install";
 import { renderHtml } from "./report";
 import { type FileReport, scanRepo } from "./scan";
+import { type SkillReport, scanSkills } from "./skills";
 import { home, listSessions, readSession, type Taint } from "./store";
 import { type Finding, type Severity, scanText, showHidden } from "./taint";
 import { bold, byRank, dim, logo, meaning, paint, plural, type Style, verdict } from "./ui";
@@ -44,6 +46,7 @@ const START: Section[] = [
     "Anytime",
     [
       ["mo scan", "Find hidden instructions in this project"],
+      ["mo skills", "Check the skills your AI agents have installed"],
       ["mo challenge", "Test your AI agent"],
     ],
   ],
@@ -68,6 +71,8 @@ const COMMANDS: Section[] = [
       ["scan [path]", "Look for hidden instructions for AI agents"],
       ["  --deps", "Include installed packages"],
       ["  --stdin", "Check piped text, like an issue body"],
+      ["skills [path]", "Check installed agent skills for malware tricks"],
+      ["  --all", "List every skill, newest first"],
       ["reveal <file>", "Show a file the way your AI agent reads it"],
     ],
   ],
@@ -228,6 +233,43 @@ function scan(path: string, opts: { json: boolean; deps: boolean; stdin: boolean
   return 1;
 }
 
+/** `mo skills`: only strong signs of malware fail; the rest is worth a look but common in honest skills. */
+function skills(path: string | undefined, opts: { json: boolean; all: boolean }): number {
+  const list = scanSkills(path && resolve(path));
+  const bad = list.filter((s) => s.findings.some((f) => f.severity === "high"));
+  const odd = list.filter((s) => s.findings.length && !bad.includes(s));
+  const code = bad.length ? 1 : 0;
+  if (opts.json) return json(list, code);
+  if (!list.length) return out(path ? `No skills in ${path}. A skill is a folder with a SKILL.md.` : "No skills installed.");
+  const short = (p: string) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p).replaceAll("\\", "/");
+  const show = (s: SkillReport) => {
+    out(`  ${bold(s.name)}  ${dim(short(s.path))}`);
+    const ranked = byRank(s.findings);
+    for (const f of ranked.slice(0, 5)) out(`    ${f.file}${f.line ? ` line ${f.line}` : ""} ${reason(f)}`);
+    if (ranked.length > 5) out(dim(`    and ${ranked.length - 5} more: mo skills "${short(s.path)}" --json`));
+  };
+  if (opts.all) {
+    for (const s of list) out(`  ${dim(time(s.changed))}  ${s.name.padEnd(32)}  ${dim(short(s.path))}`);
+    out();
+  }
+  if (bad.length) {
+    out(
+      `${verdict("fail", "DANGER", `${plural(bad.length, "skill")} of ${list.length} may be malware. Don't use ${bad.length === 1 ? "it" : "them"}:`)}\n`,
+    );
+    bad.forEach(show);
+    out(
+      `\n  Delete ${bad.length === 1 ? "it" : "them"}. If your agent already used ${bad.length === 1 ? "it" : "one"}, change your passwords from another device.`,
+    );
+  }
+  if (odd.length) {
+    out(`${bad.length ? "\n" : ""}${verdict("warn", "LOOK", `${plural(odd.length, "skill")} of ${list.length} worth a look:`)}\n`);
+    odd.forEach(show);
+  }
+  if (!bad.length && !odd.length) out(verdict("pass", "OK", `Found no known malware tricks in ${plural(list.length, "skill")}.`));
+  if (!bad.length) out(dim("  This can't prove a skill is safe. Only install skills from people you trust."));
+  return code;
+}
+
 /** Hidden text and invisible characters as `showHidden` writes them, so they can be shown in red. */
 const HIDDEN_MARK = /\[hidden text: "[^\n]*?"\]|\\u\{[0-9A-F]+\}/g;
 
@@ -342,6 +384,8 @@ function main(argv: string[]): number {
       return sessions(arg, values.json);
     case "scan":
       return scan(arg ?? ".", { json: values.json, deps: values.deps, stdin: values.stdin });
+    case "skills":
+      return skills(arg, { json: values.json, all: values.all });
     case "reveal":
       if (!arg) return out("Usage: mo reveal <file>", 1);
       return reveal(arg);

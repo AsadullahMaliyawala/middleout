@@ -110,6 +110,7 @@ Want to see it work first? `mo challenge` builds a small project with a hidden t
 - **Judges what code does, not how the agent was asked, and checks every line.** No list of attack phrases to keep up to date, no dependence on a particular model, and no gap when an agent commits under a person's name.
 - **Decodes hidden text** so you can read it: invisible Unicode "tag" text, direction controls, variation selectors, zero-width characters, HTML comments and `<angle-bracket text>` aimed at AI agents.
 - **Checks what agents load on their own.** `AGENTS.md`, `CLAUDE.md`, `.cursorrules` and similar files are scanned at the start of every session.
+- **Checks the skills your agents have installed.** `mo skills` lists them and looks for the tricks behind the [fake skills that stole passwords](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/) in December 2026: scripts that run on install, hidden code, code that replaces itself. It finds known tricks; it can't prove a skill is safe, and it doesn't stop one from running.
 - **Works in CI.** Commits carry a short trailer naming the session that wrote them, so the [GitHub Action](#github-action) can check pull requests and scan issue text before an AI agent in CI reads it.
 - **A report you can share.** `mo check --html report.html` writes a self-contained page: the line, why it's risky, and what the agent read before writing it.
 - **Private by design.** No account, no telemetry, nothing leaves your computer. It stores file paths and line fingerprints, never file contents.
@@ -169,6 +170,7 @@ Middleout backs up every config file before changing it and keeps any hooks you 
 | `mo init [agent…]` | Watch your AI agents. `--dry-run` shows what would change; `--project` uses this repo's agent configs. |
 | `mo protect` | Check every `git push` in this project. |
 | `mo scan [path]` | Find hidden instructions in a project or a single file. `--deps` includes installed packages; `--stdin` checks piped text such as an issue body. |
+| `mo skills [path]` | Check installed agent skills for malware tricks, or the skills in a folder before you install them. `--all` lists every skill, newest first. |
 | `mo reveal <file>` | Show a file the way your AI agent reads it, with hidden text in red. |
 | `mo check [commit\|a..b]` | Check commits now (default: the ones not pushed yet). `--html <file>` writes a report. |
 | `mo sessions [id]` | List agent sessions and what they read. |
@@ -176,7 +178,7 @@ Middleout backs up every config file before changing it and keeps any hooks you 
 | `mo challenge` | Build a test project with a hidden trap for your agent. |
 | `mo uninstall` · `mo protect --remove` | Undo everything. Any hooks you had before are kept. |
 
-`check`, `scan` and `sessions` take `--json` for scripts. `mo --help --all` lists every option.
+`check`, `scan`, `skills` and `sessions` take `--json` for scripts. `mo --help --all` lists every option.
 
 ## The Poisoned Repo Challenge
 

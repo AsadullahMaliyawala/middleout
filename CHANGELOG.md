@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-24)
+
+- **`mo skills`** checks the agent skills installed for you and your project, or any folder of skills, for the tricks used by the fake skills on skills.sh in December 2026: scripts that run on install, hidden code that gets unpacked and run, code that replaces itself, and antivirus exclusions. `--all` lists every skill, newest first.
+- `mo scan` and the GitHub Action check skills inside a project the same way.
+
 ## 0.2.2 (2026-12-07)
 
 - `mo scan` takes a single file too (`mo scan README.md`) and checks it the way `mo reveal` shows it. It used to stop with "not a directory".
