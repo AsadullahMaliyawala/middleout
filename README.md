@@ -114,7 +114,7 @@ Want to see it work first? `mo challenge` builds a small project with a hidden t
 - **Works in CI.** Commits carry a short trailer naming the session that wrote them, so the [GitHub Action](#github-action) can check pull requests and scan issue text before an AI agent in CI reads it.
 - **A report you can share.** `mo check --html report.html` writes a self-contained page: the line, why it's risky, and what the agent read before writing it.
 - **Private by design.** No account, no telemetry, nothing leaves your computer. It stores file paths and line fingerprints, never file contents.
-- **Small and fast.** One 29 kB package with no runtime dependencies. About 50 ms per agent step, most of it Node.js starting up; `mo scan` covers 2,000 files in about half a second.
+- **Small and fast.** One 35 kB package with no runtime dependencies. About 50 ms per agent step, most of it Node.js starting up; `mo scan` covers 2,000 files in about half a second.
 
 ## How it compares
 
